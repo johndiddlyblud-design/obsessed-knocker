@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.knocker.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": ["PlayerModelMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

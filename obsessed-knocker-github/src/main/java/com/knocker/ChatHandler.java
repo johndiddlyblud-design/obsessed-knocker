@@ -35,7 +35,7 @@ public class ChatHandler {
     }
 
     private static String norm(String s) {
-        return Normalizer.normalize(s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[¿?¡!.,;:()\"'*_~-]", " ").replaceAll("\\s+", " ").trim();
+        return Normalizer.normalize(s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("['’]", "").replaceAll("[¿?¡!.,;:()\"*_~-]", " ").replaceAll("\\s+", " ").trim();
     }
 
     private static void bondCommand(ServerPlayerEntity p, String msg) {
@@ -64,8 +64,8 @@ public class ChatHandler {
         boolean near = Knockers.nearest(p, 24) != null;
         String action = null;
         boolean anywhere = false;
-        if (text.matches("^(si|claro|aja|por supuesto|vale|ok|esta bien)$")) action = "q_yes";
-        else if (text.matches("^(no|nop|nope|para nada)$")) action = "q_no";
+        if (text.matches("^(yes|yeah|yep|yup|sure|ok|okay|of course|alright)$")) action = "q_yes";
+        else if (text.matches("^(no|nope|nah|not at all)$")) action = "q_no";
         else {
             for (Trigger t : TRIGGERS) {
                 if (t.re().matcher(text).find()) {

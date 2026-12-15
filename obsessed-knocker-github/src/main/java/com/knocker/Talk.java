@@ -41,7 +41,10 @@ public class Talk {
         if (cat.equals("goAway") || cat.equals("pleaseLeave")) BondState.flag(p, "k_said_goaway", true);
         if (cat.equals("iLoveYou")) BondState.flag(p, "k_said_iloveyou", true);
         if (cat.equals("findMe")) bring(p, 3);
-        if (cat.equals("help")) bring(p, 2);
+        if (cat.equals("help")) {
+            KnockerEntity helper = bring(p, 2);
+            if (helper != null) Cutscenes.guardian(helper);
+        }
         Dialogue.respond(p, cat, tier, gain);
         if (cat.equals("customOpt1")) {
             BondState.add(p, -5);
@@ -49,16 +52,15 @@ public class Talk {
         }
     }
 
-    public static void bring(ServerPlayerEntity p, int offset) {
+    public static KnockerEntity bring(ServerPlayerEntity p, int offset) {
         ServerWorld w = p.getServerWorld();
         Vec3d pos = new Vec3d(Math.round(p.getX()) + offset, Math.round(p.getY()), Math.round(p.getZ()) + offset);
         KnockerEntity k = Knockers.any(p.server);
         if (k == null) {
-            ModEntities.KNOCKER.spawn(w, BlockPos.ofFloored(pos), SpawnReason.COMMAND);
-            return;
+            return ModEntities.KNOCKER.spawn(w, BlockPos.ofFloored(pos), SpawnReason.COMMAND);
         }
         BedSystem.wake(k);
-        Knockers.teleport(k, w, pos);
+        return Knockers.teleport(k, w, pos);
     }
 
     public static void order(ServerPlayerEntity p, String order) {

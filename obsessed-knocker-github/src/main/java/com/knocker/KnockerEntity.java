@@ -2,7 +2,13 @@ package com.knocker;
 
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.EntityData;
+import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.ai.goal.LookAroundGoal;
+import net.minecraft.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.world.LocalDifficulty;
 import net.minecraft.entity.ai.goal.LookAtEntityGoal;
 import net.minecraft.entity.ai.goal.SwimGoal;
 import net.minecraft.entity.ai.goal.WanderAroundFarGoal;
@@ -42,6 +48,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     private static final RawAnimation SIT = RawAnimation.begin().thenLoop("animation.knoker-poses-sit");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     public long sitUntil;
+    public long guardianUntil;
     public BlockPos lyingBed;
     private boolean locked;
 
@@ -54,7 +61,8 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
                 .add(EntityAttributes.GENERIC_MAX_HEALTH, 200)
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.24)
                 .add(EntityAttributes.GENERIC_FOLLOW_RANGE, 48)
-                .add(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE, 1);
+                .add(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE, 1)
+                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6);
     }
 
     public static boolean canSpawn(EntityType<KnockerEntity> type, ServerWorldAccess world, SpawnReason reason, BlockPos pos, Random random) {
@@ -66,7 +74,9 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     protected void initGoals() {
         goalSelector.add(0, new SwimGoal(this));
+        goalSelector.add(2, new MeleeAttackGoal(this, 1.2, true));
         goalSelector.add(5, new ObsessedFollowGoal(this));
+        targetSelector.add(1, new ActiveTargetGoal<>(this, HostileEntity.class, 5, false, false, e -> guardianUntil > Scheduler.now && !(e instanceof KnockerEntity) && e.squaredDistanceTo(this) < 256));
         goalSelector.add(9, new LookAtEntityGoal(this, PlayerEntity.class, 48, 0.006f));
         goalSelector.add(12, new WanderAroundFarGoal(this, 1.1));
         goalSelector.add(13, new LookAroundGoal(this));
@@ -95,6 +105,22 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     public void setSitting(boolean s) {
         dataTracker.set(SITTING, s);
         getNavigation().stop();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!getWorld().isClient && guardianUntil > 0 && guardianUntil <= Scheduler.now) {
+            guardianUntil = 0;
+            setTarget(null);
+        }
+    }
+
+    @Override
+    public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason reason, EntityData data, NbtCompound nbt) {
+        EntityData result = super.initialize(world, difficulty, reason, data, nbt);
+        world.playSound(null, getBlockPos(), ModSounds.SCARY_KNOCKER_SPAWN, SoundCategory.HOSTILE, 1f, 1f);
+        return result;
     }
 
     public String getAnim() {

@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
+import net.minecraft.world.GameMode;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -50,6 +52,7 @@ public class Cutscenes {
     private static final Map<UUID, Long> SCENE_CD = new HashMap<>();
     private static final Map<UUID, Dance> DANCES = new HashMap<>();
     private static final Map<UUID, Wait> WAITS = new HashMap<>();
+    private static final Map<UUID, Integer> EXEC_BONUS = new HashMap<>();
 
     public static void init() {
         Scheduler.every(1, Cutscenes::tick);
@@ -149,15 +152,16 @@ public class Cutscenes {
         p.networkHandler.requestTeleport(pPos.x, pPos.y, pPos.z, pYaw, 0);
         k.setLocked(true);
         k.setAnim(kAnim);
-        send(p, p, pAnim, ticks);
-        for (ServerPlayerEntity o : PlayerLookup.tracking(p)) send(o, p, pAnim, ticks);
+        send(p, p, pAnim, ticks, pYaw);
+        for (ServerPlayerEntity o : PlayerLookup.tracking(p)) send(o, p, pAnim, ticks, pYaw);
     }
 
-    private static void send(ServerPlayerEntity to, ServerPlayerEntity subject, String anim, int ticks) {
+    private static void send(ServerPlayerEntity to, ServerPlayerEntity subject, String anim, int ticks, float yaw) {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeUuid(subject.getUuid());
         buf.writeString(anim);
         buf.writeVarInt(ticks);
+        buf.writeFloat(yaw);
         ServerPlayNetworking.send(to, Net.CUTSCENE, buf);
     }
 
@@ -221,8 +225,18 @@ public class Cutscenes {
         KnockerEntity k = reach(p, 3.5);
         if (k == null || busy(p)) return;
         Dialogue.respond(p, "petKnocker", tier, tier >= 2 ? 2 : tier == 1 ? 1 : 0);
-        if (tier == 0) smack(p, k, 2, 0.85, 4);
-        else pet(p, k, tier);
+        if (tier > 0) {
+            pet(p, k, tier);
+            return;
+        }
+        int bonus = EXEC_BONUS.getOrDefault(p.getUuid(), 0);
+        if (Dialogue.RNG.nextInt(100) < Math.min(100, 25 + bonus)) {
+            EXEC_BONUS.put(p.getUuid(), 0);
+            execute(p, k);
+        } else {
+            EXEC_BONUS.put(p.getUuid(), Math.min(75, bonus + 10));
+            smack(p, k, 2, 0.85, 4);
+        }
     }
 
     public static void handAction(ServerPlayerEntity p) {
@@ -270,7 +284,7 @@ public class Cutscenes {
 
     private static JsonArray waitLines() {
         JsonArray a = new JsonArray();
-        a.add("Voy.");
+        a.add("On my way.");
         a.add("Good.");
         a.add("It’s okay.");
         return a;
@@ -341,6 +355,69 @@ public class Cutscenes {
         }
     }
 
+    private static void vignette(ServerPlayerEntity p, int ticks) {
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(ticks);
+        ServerPlayNetworking.send(p, Net.VIGNETTE, buf);
+    }
+
+    private static void execute(ServerPlayerEntity p, KnockerEntity k) {
+        Vec3d d = dirTo(k, p);
+        Vec3d kp = k.getPos();
+        ServerWorld w = p.getServerWorld();
+        UUID id = p.getUuid();
+        Vec3d start = kp.add(d.multiply(1.10));
+        Vec3d fall = kp.add(d.multiply(2.15));
+        Vec3d kneel = kp.add(d.multiply(1.38));
+        begin(p, k, start, Knockers.yaw(-d.x, -d.z), kp, Knockers.yaw(d.x, d.z), 252, "animation.player.pet_execute_victim", "animation.knocker.pet_execute");
+        Scheduler.later(5, () -> {
+            Dialogue.say(p, "Don't mess with me.", 0, 0);
+            sound(w, p.getPos(), SoundEvents.ENTITY_PLAYER_HURT, 1f, 0.85f);
+            sound(w, kp, SoundEvents.ENTITY_IRON_GOLEM_ATTACK, 0.9f, 0.8f);
+            for (int step = 1; step <= 6; step++) {
+                double u = 1 - Math.pow(1 - step / 6.0, 3);
+                Scheduler.later(step, () -> {
+                    Lock l = LOCKS.get(id);
+                    if (l != null) l.p = start.add(fall.subtract(start).multiply(u));
+                });
+            }
+        });
+        Scheduler.later(12, () -> sound(w, fall, SoundEvents.ENTITY_GENERIC_BIG_FALL, 1f, 0.78f));
+        Scheduler.later(18, () -> {
+            for (int step = 1; step <= 21; step++) {
+                double s = 0.5 - 0.5 * Math.cos(Math.PI * step / 21.0);
+                Scheduler.later(step, () -> {
+                    Lock l = LOCKS.get(id);
+                    if (l != null) l.k = kp.add(kneel.subtract(kp).multiply(s));
+                });
+            }
+        });
+        Scheduler.later(24, () -> sound(w, kneel, SoundEvents.BLOCK_STONE_STEP, 0.85f, 0.7f));
+        Scheduler.later(33, () -> sound(w, kneel, SoundEvents.BLOCK_STONE_STEP, 0.9f, 0.65f));
+        Scheduler.later(45, () -> {
+            sound(w, kneel, SoundEvents.BLOCK_WOOL_STEP, 0.95f, 0.72f);
+            sound(w, kneel, SoundEvents.BLOCK_STONE_STEP, 0.55f, 0.6f);
+        });
+        Scheduler.later(51, () -> {
+            sound(w, p.getPos(), SoundEvents.ENTITY_PLAYER_HURT, 0.8f, 0.68f);
+            sound(w, kneel, ModSounds.SCARY_KNOCKER_CHOKE_DRONE, 1f, 1f);
+            vignette(p, 176);
+        });
+        Scheduler.later(227, () -> p.networkHandler.sendPacket(new StopSoundS2CPacket(ModSounds.SCARY_KNOCKER_CHOKE_DRONE.getId(), SoundCategory.NEUTRAL)));
+        Scheduler.later(232, () -> {
+            if (p.interactionManager.getGameMode() == GameMode.CREATIVE) {
+                BondState.flag(p, "k_restore_creative", true);
+                p.changeGameMode(GameMode.SURVIVAL);
+            }
+            p.kill();
+        });
+        Scheduler.later(242, () -> vignette(p, 0));
+    }
+
+    public static void guardian(KnockerEntity k) {
+        k.guardianUntil = Scheduler.now + 400;
+    }
+
     private static void scene(ServerPlayerEntity p, KnockerEntity k) {
         int n = Dialogue.RNG.nextInt(3);
         int dur = SCENE_TICKS[n];
@@ -359,7 +436,7 @@ public class Cutscenes {
             if (!w.getBlockState(b).getCollisionShape(w, b).isEmpty() || !w.getBlockState(b.up()).getCollisionShape(w, b.up()).isEmpty()) return;
         }
         SCENE_CD.put(p.getUuid(), Scheduler.now + dur + 1200);
-        begin(p, k, spot, yaw + 180, kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
+        begin(p, k, spot, yaw, kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
         Scheduler.later(dur, () -> Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3));
     }
 }

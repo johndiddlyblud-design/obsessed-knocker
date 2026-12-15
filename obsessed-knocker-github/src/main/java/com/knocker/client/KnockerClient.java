@@ -9,6 +9,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 
 public class KnockerClient implements ClientModInitializer {
     @Override
@@ -25,12 +26,18 @@ public class KnockerClient implements ClientModInitializer {
             for (int i = 0; i < n; i++) labels.add(buf.readString());
             client.execute(() -> client.setScreen(new MenuScreen(title, body, labels)));
         });
+        ClientPlayNetworking.registerGlobalReceiver(Net.VIGNETTE, (client, handler, buf, sender) -> {
+            int ticks = buf.readVarInt();
+            client.execute(() -> CutsceneClient.vignette(ticks));
+        });
+        HudRenderCallback.EVENT.register((ctx, delta) -> CutsceneClient.hud(ctx));
         ClientPlayNetworking.registerGlobalReceiver(Net.CODE_OPEN, (client, handler, buf, sender) -> client.execute(() -> client.setScreen(new CodeScreen())));
         ClientPlayNetworking.registerGlobalReceiver(Net.CUTSCENE, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
             String anim = buf.readString();
             int ticks = buf.readVarInt();
-            client.execute(() -> CutsceneClient.start(id, anim, ticks));
+            float yaw = buf.readFloat();
+            client.execute(() -> CutsceneClient.start(id, anim, ticks, yaw));
         });
     }
 }

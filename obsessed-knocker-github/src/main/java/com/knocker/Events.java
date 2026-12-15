@@ -23,12 +23,20 @@ public class Events {
     private static final Map<UUID, Long> AMBIENT_NEXT = new HashMap<>();
     private static final Map<UUID, Long> GIFT_NEXT = new HashMap<>();
     private static final Map<UUID, Long> GIFT_ASK = new HashMap<>();
+    private static final Map<UUID, Long> ROCK_NEXT = new HashMap<>();
 
     public static void init() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> giveWhisper(handler.player));
-        ServerPlayerEvents.AFTER_RESPAWN.register((old, p, alive) -> giveWhisper(p));
+        ServerPlayerEvents.AFTER_RESPAWN.register((old, p, alive) -> {
+            giveWhisper(p);
+            if (BondState.has(p, "k_restore_creative")) {
+                BondState.flag(p, "k_restore_creative", false);
+                p.changeGameMode(net.minecraft.world.GameMode.CREATIVE);
+            }
+        });
         Scheduler.every(100, Events::slow);
         Scheduler.every(200, Events::gifts);
+        Scheduler.every(200, Events::rocks);
     }
 
     private static void giveWhisper(ServerPlayerEntity p) {
@@ -72,10 +80,29 @@ public class Events {
         }
     }
 
+    private static void rocks(MinecraftServer server) {
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            if (!BondState.has(p, "k_has_petrock") || Scheduler.now < ROCK_NEXT.getOrDefault(p.getUuid(), 0L)) continue;
+            KnockerEntity k = Knockers.nearest(p, 16);
+            if (k == null || k.isBusy() || Cutscenes.busy(p)) continue;
+            PetRockEntity rock = null;
+            for (PetRockEntity r : p.getServerWorld().getEntitiesByType(ModEntities.PET_ROCK, p.getBoundingBox().expand(24), e -> true)) {
+                if (rock == null || r.squaredDistanceTo(p) < rock.squaredDistanceTo(p)) rock = r;
+            }
+            if (Dialogue.RNG.nextDouble() > (rock == null ? 0.03 : 0.045)) continue;
+            int tier = BondState.tier(p);
+            String line;
+            if (rock != null && rock.hasCustomName() && Dialogue.RNG.nextDouble() < 0.6) line = Dialogue.pickStr(Dialogue.arr("ROCK_NAMED_LINES")).replace("{rock}", rock.getCustomName().getString());
+            else line = Dialogue.pickStr(Dialogue.arr("ROCK_LINES"));
+            Dialogue.say(p, line, tier, 0);
+            ROCK_NEXT.put(p.getUuid(), Scheduler.now + 800);
+        }
+    }
+
     private static void giveBook(ServerPlayerEntity p, int tier) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         NbtCompound tag = book.getOrCreateNbt();
-        tag.putString("title", "Libro del Knocker");
+        tag.putString("title", "Knocker's Book");
         tag.putString("author", "The Knocker");
         NbtList pages = new NbtList();
         pages.add(NbtString.of("{\"text\":" + new com.google.gson.JsonPrimitive(Dialogue.str("BOOK_TEXT")) + "}"));

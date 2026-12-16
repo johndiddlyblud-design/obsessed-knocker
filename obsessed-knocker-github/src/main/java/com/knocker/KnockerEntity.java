@@ -4,7 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.ai.goal.OpenDoorGoal;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.DoorBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.entity.EntityPose;
@@ -79,6 +85,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     private int stateCache;
     private long leapCooldown;
     private long lastChase;
+    private final Map<BlockPos, Boolean> openedDoors = new HashMap<>();
     public BlockPos bedFoot;
     public String bedAnim = "";
     public Vec3d bedTowards;
@@ -119,7 +126,6 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         goalSelector.add(0, new SwimGoal(this));
         goalSelector.add(1, new MimicAttackGoal(this));
         goalSelector.add(2, new GoToBedGoal(this));
-        goalSelector.add(4, new OpenDoorGoal(this, true));
         goalSelector.add(2, new MimicMineGoal(this));
         goalSelector.add(3, new BehaviorGoal(this));
         goalSelector.add(2, new MeleeAttackGoal(this, 1.2, true));
@@ -166,6 +172,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         }
         if (!mode.isEmpty() && Scheduler.now >= modeUntil) mode = "";
         leap();
+        doors();
         if (isSprinting() && Scheduler.now - lastChase > 4) setSprinting(false);
         if (stateCache != 0) {
             if (stateUntil > 0 && Scheduler.now >= stateUntil) {
@@ -215,6 +222,37 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         setSprinting(sprint);
         boolean ok = getNavigation().startMovingTo(goal.x, goal.y, goal.z, speed);
         if (!ok || getNavigation().getCurrentPath() == null || !getNavigation().getCurrentPath().reachesTarget()) getMoveControl().moveTo(goal.x, goal.y, goal.z, speed);
+    }
+
+    private void doors() {
+        if (age % 2 != 0) return;
+        net.minecraft.world.World w = getWorld();
+        Path path = getNavigation().getCurrentPath();
+        if (path != null && !path.isFinished()) {
+            int from = path.getCurrentNodeIndex();
+            for (int i = from; i < Math.min(path.getLength(), from + 2); i++) {
+                BlockPos n = path.getNode(i).getBlockPos();
+                for (BlockPos b : new BlockPos[]{n, n.up()}) {
+                    BlockState s = w.getBlockState(b);
+                    if (!(s.getBlock() instanceof DoorBlock door) || s.isOf(Blocks.IRON_DOOR) || s.get(DoorBlock.OPEN) || squaredDistanceTo(Vec3d.ofCenter(b)) > 9) continue;
+                    BlockPos low = s.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? b.down() : b;
+                    door.setOpen(this, w, w.getBlockState(low), low, true);
+                    openedDoors.put(low, false);
+                }
+            }
+        }
+        openedDoors.entrySet().removeIf(en -> {
+            BlockPos b = en.getKey();
+            BlockState s = w.getBlockState(b);
+            if (!(s.getBlock() instanceof DoorBlock door)) return true;
+            double d = squaredDistanceTo(Vec3d.ofCenter(b));
+            if (d < 2.25) en.setValue(true);
+            if (en.getValue() && d > 6.25) {
+                door.setOpen(this, w, s, b, false);
+                return true;
+            }
+            return false;
+        });
     }
 
     private boolean solidBelow(double x, double z, int depth) {

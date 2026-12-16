@@ -34,7 +34,7 @@ public class ObsessedFollowGoal extends Goal {
     @Override
     public void tick() {
         k.getLookControl().lookAt(target);
-        k.getNavigation().startMovingTo(target, 1.15);
+        k.chase(target.getPos(), 1.15, k.distanceTo(target) > 9 || target.isSprinting());
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
@@ -46,22 +47,32 @@ public class Dialogue {
         return new String[]{"§7", "§6", "§d", "§4"}[tier];
     }
 
-    public static void say(ServerPlayerEntity p, String msg, int tier, int delay) {
-        String line = msg.replace("{name}", p.getName().getString());
-        Runnable send = () -> {
-            boolean human = BondState.bond(p) >= 222 && RNG.nextDouble() < 0.4;
-            String text = human ? "<Knocker> " + line : "§8[ The Knocker ]  " + color(tier) + line;
-            p.server.getPlayerManager().broadcast(Text.literal(text), false);
-        };
-        if (delay <= 0) send.run();
-        else Scheduler.later(delay, send);
+    private static long busyUntil;
+
+    public static int typing(String s) {
+        int words = Math.max(1, s.trim().split("\\s+").length);
+        return Math.max(4, (int) Math.round(words * 14 / 3.0));
+    }
+
+    public static int say(ServerPlayerEntity p, String msg, int tier, int delay) {
+        MinecraftServer server = p.server;
+        long at = Scheduler.now + Math.max(0, delay);
+        for (String part : msg.replace("{name}", p.getName().getString()).split("\n")) {
+            if (part.isBlank()) continue;
+            long send = Math.max(at, busyUntil) + typing(part);
+            busyUntil = send + 10;
+            String text = "<The Knocker> " + part.trim();
+            Scheduler.later((int) Math.max(1, send - Scheduler.now), () -> server.getPlayerManager().broadcast(Text.literal(text), false));
+            at = send;
+        }
+        return (int) Math.max(0, at - Scheduler.now);
     }
 
     public static void speak(ServerPlayerEntity p, JsonElement line, int tier) {
         if (line.isJsonArray()) {
             JsonArray a = line.getAsJsonArray();
             say(p, a.get(0).getAsString(), tier, 0);
-            say(p, a.get(1).getAsString(), tier, 45);
+            say(p, a.get(1).getAsString(), tier, 0);
         } else {
             say(p, line.getAsString(), tier, 0);
         }
@@ -69,7 +80,9 @@ public class Dialogue {
 
     public static void speakTier(ServerPlayerEntity p, String cat, int tier) {
         JsonObject r = obj("R");
-        if (r.has(cat)) speak(p, pick(r.getAsJsonArray(cat).get(tier).getAsJsonArray()), tier);
+        JsonArray base = r.has(cat) ? r.getAsJsonArray(cat).get(tier).getAsJsonArray() : new JsonArray();
+        JsonElement line = Config.pick(cat, tier, base);
+        if (line != null) speak(p, line, tier);
     }
 
     public static void respond(ServerPlayerEntity p, String cat, int tier, int gain) {

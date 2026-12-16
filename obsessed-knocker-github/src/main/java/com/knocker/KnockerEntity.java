@@ -1,6 +1,22 @@
 package com.knocker;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.ai.goal.OpenDoorGoal;
+import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.SwordItem;
+import net.minecraft.item.ToolItem;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
@@ -43,17 +59,44 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     private static final TrackedData<Integer> VARIANT = DataTracker.registerData(KnockerEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Boolean> SITTING = DataTracker.registerData(KnockerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<String> ANIM = DataTracker.registerData(KnockerEntity.class, TrackedDataHandlerRegistry.STRING);
+    private static final TrackedData<Integer> STATE = DataTracker.registerData(KnockerEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final RawAnimation CRAWL = RawAnimation.begin().thenLoop("animation.knocker.crawl");
+    private static final RawAnimation SNEAK = RawAnimation.begin().thenLoop("animation.knocker.sneak");
+    private static final RawAnimation SNEAK_WALK = RawAnimation.begin().thenLoop("animation.knocker.sneak_walk");
+    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.knocker.run");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.knocker.walk");
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.knocker.idle");
     private static final RawAnimation SIT = RawAnimation.begin().thenLoop("animation.knoker-poses-sit");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     public long sitUntil;
     public long guardianUntil;
+    public String mode = "";
+    public long modeUntil;
+    public long nextMode;
+    public long stateUntil;
+    public UUID modePlayer;
+    public final List<ItemStack> stolen = new ArrayList<>();
+    private int stateCache;
+    private long leapCooldown;
+    private long lastChase;
+    public BlockPos bedFoot;
+    public String bedAnim = "";
+    public Vec3d bedTowards;
+    public long bedUntil;
+    public LivingEntity mimicTarget;
+    public long mimicUntil;
+    public BlockPos mineTarget;
+    public long mineGiveUp;
+    public UUID mineOwner;
+    public ItemStack tool = ItemStack.EMPTY;
+    public ItemStack weapon = ItemStack.EMPTY;
+    public final List<ItemStack> drops = new ArrayList<>();
     public BlockPos lyingBed;
     private boolean locked;
 
     public KnockerEntity(EntityType<? extends KnockerEntity> type, World world) {
         super(type, world);
+        if (getNavigation() instanceof MobNavigation nav) nav.setCanPathThroughDoors(true);
     }
 
     public static DefaultAttributeContainer.Builder attributes() {
@@ -62,7 +105,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.24)
                 .add(EntityAttributes.GENERIC_FOLLOW_RANGE, 48)
                 .add(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE, 1)
-                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6);
+                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 2);
     }
 
     public static boolean canSpawn(EntityType<KnockerEntity> type, ServerWorldAccess world, SpawnReason reason, BlockPos pos, Random random) {
@@ -74,6 +117,11 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     protected void initGoals() {
         goalSelector.add(0, new SwimGoal(this));
+        goalSelector.add(1, new MimicAttackGoal(this));
+        goalSelector.add(2, new GoToBedGoal(this));
+        goalSelector.add(4, new OpenDoorGoal(this, true));
+        goalSelector.add(2, new MimicMineGoal(this));
+        goalSelector.add(3, new BehaviorGoal(this));
         goalSelector.add(2, new MeleeAttackGoal(this, 1.2, true));
         goalSelector.add(5, new ObsessedFollowGoal(this));
         targetSelector.add(1, new ActiveTargetGoal<>(this, HostileEntity.class, 5, false, false, e -> guardianUntil > Scheduler.now && !(e instanceof KnockerEntity) && e.squaredDistanceTo(this) < 256));
@@ -88,6 +136,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         dataTracker.startTracking(VARIANT, 0);
         dataTracker.startTracking(SITTING, false);
         dataTracker.startTracking(ANIM, "");
+        dataTracker.startTracking(STATE, 0);
     }
 
     public int getVariant() {
@@ -110,9 +159,21 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!getWorld().isClient && guardianUntil > 0 && guardianUntil <= Scheduler.now) {
+        if (getWorld().isClient) return;
+        if (guardianUntil > 0 && guardianUntil <= Scheduler.now) {
             guardianUntil = 0;
             setTarget(null);
+        }
+        if (!mode.isEmpty() && Scheduler.now >= modeUntil) mode = "";
+        leap();
+        if (isSprinting() && Scheduler.now - lastChase > 4) setSprinting(false);
+        if (stateCache != 0) {
+            if (stateUntil > 0 && Scheduler.now >= stateUntil) {
+                stateUntil = 0;
+                setState(0);
+            } else if (age % 10 == 0) {
+                addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 20, 3, false, false));
+            }
         }
     }
 
@@ -121,6 +182,94 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         EntityData result = super.initialize(world, difficulty, reason, data, nbt);
         world.playSound(null, getBlockPos(), ModSounds.SCARY_KNOCKER_SPAWN, SoundCategory.HOSTILE, 1f, 1f);
         return result;
+    }
+
+    public void holdTool() {
+        equipStack(EquipmentSlot.MAINHAND, tool);
+    }
+
+    public void holdWeapon() {
+        equipStack(EquipmentSlot.MAINHAND, weapon.isEmpty() ? tool : weapon);
+    }
+
+    public void wearHeld() {
+        ItemStack h = getMainHandStack();
+        if (h.isEmpty() || !h.isDamageable() || !h.damage(1, getRandom(), null)) return;
+        if (h == weapon) weapon = ItemStack.EMPTY;
+        if (h == tool) tool = ItemStack.EMPTY;
+        equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        playSound(SoundEvents.ENTITY_ITEM_BREAK, 1f, 1f);
+    }
+
+    @Override
+    protected void dropEquipment(DamageSource source, int looting, boolean allowDrops) {
+        super.dropEquipment(source, looting, allowDrops);
+        if (!tool.isEmpty()) dropStack(tool);
+        if (!weapon.isEmpty()) dropStack(weapon);
+        drops.forEach(this::dropStack);
+        stolen.forEach(this::dropStack);
+    }
+
+    public void chase(Vec3d goal, double speed, boolean sprint) {
+        lastChase = Scheduler.now;
+        setSprinting(sprint);
+        boolean ok = getNavigation().startMovingTo(goal.x, goal.y, goal.z, speed);
+        if (!ok || getNavigation().getCurrentPath() == null || !getNavigation().getCurrentPath().reachesTarget()) getMoveControl().moveTo(goal.x, goal.y, goal.z, speed);
+    }
+
+    private boolean solidBelow(double x, double z, int depth) {
+        BlockPos b = BlockPos.ofFloored(x, getY(), z).down(depth);
+        return !getWorld().getBlockState(b).getCollisionShape(getWorld(), b).isEmpty();
+    }
+
+    private boolean roomAt(double x, double z) {
+        BlockPos b = BlockPos.ofFloored(x, getY(), z);
+        return getWorld().getBlockState(b).getCollisionShape(getWorld(), b).isEmpty() && getWorld().getBlockState(b.up()).getCollisionShape(getWorld(), b.up()).isEmpty();
+    }
+
+    private void leap() {
+        if (!isOnGround() || Scheduler.now < leapCooldown || !getMoveControl().isMoving()) return;
+        double dx = getMoveControl().getTargetX() - getX();
+        double dz = getMoveControl().getTargetZ() - getZ();
+        double len = Math.hypot(dx, dz);
+        if (len < 1.5) return;
+        dx /= len;
+        dz /= len;
+        if (solidBelow(getX() + dx * 0.9, getZ() + dz * 0.9, 1) || solidBelow(getX() + dx * 0.9, getZ() + dz * 0.9, 2)) return;
+        for (int d = 2; d <= 4; d++) {
+            double x = getX() + dx * d;
+            double z = getZ() + dz * d;
+            if (roomAt(x, z) && (solidBelow(x, z, 1) || solidBelow(x, z, 2))) {
+                leapCooldown = Scheduler.now + 20;
+                double sp = Math.min(0.6, (d + 0.6) / 7.5);
+                setVelocity(dx * sp, 0.42, dz * sp);
+                return;
+            }
+        }
+    }
+
+    public int getState() {
+        return dataTracker.get(STATE);
+    }
+
+    public void setState(int s) {
+        stateCache = s;
+        dataTracker.set(STATE, s);
+        calculateDimensions();
+    }
+
+    @Override
+    public void onTrackedDataSet(TrackedData<?> data) {
+        super.onTrackedDataSet(data);
+        if (data == STATE) {
+            stateCache = dataTracker.get(STATE);
+            calculateDimensions();
+        }
+    }
+
+    @Override
+    public EntityDimensions getDimensions(EntityPose pose) {
+        return stateCache == 0 ? super.getDimensions(pose) : EntityDimensions.fixed(0.6f, 0.8f);
     }
 
     public String getAnim() {
@@ -152,6 +301,31 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
+        ItemStack held = player.getStackInHand(hand);
+        boolean take = held.isEmpty() && player.isSneaking();
+        if (held.getItem() instanceof ToolItem || take) {
+            if (!getWorld().isClient) {
+                if (take) {
+                    if (!tool.isEmpty()) player.getInventory().offerOrDrop(tool);
+                    if (!weapon.isEmpty()) player.getInventory().offerOrDrop(weapon);
+                    tool = ItemStack.EMPTY;
+                    weapon = ItemStack.EMPTY;
+                    equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                } else {
+                    boolean sword = held.getItem() instanceof SwordItem;
+                    ItemStack one = held.copy();
+                    one.setCount(1);
+                    if (!player.getAbilities().creativeMode) held.decrement(1);
+                    ItemStack old = sword ? weapon : tool;
+                    if (sword) weapon = one;
+                    else tool = one;
+                    if (!old.isEmpty()) player.getInventory().offerOrDrop(old);
+                    equipStack(EquipmentSlot.MAINHAND, one);
+                }
+                playSound(SoundEvents.ITEM_ARMOR_EQUIP_IRON, 1f, 1f);
+            }
+            return ActionResult.success(getWorld().isClient);
+        }
         if (player instanceof ServerPlayerEntity sp) Menus.open(sp, "m1");
         return ActionResult.success(getWorld().isClient);
     }
@@ -173,6 +347,11 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         super.writeCustomDataToNbt(nbt);
         nbt.putInt("Variant", getVariant());
         nbt.putBoolean("Sitting", isSitting());
+        nbt.put("KTool", tool.writeNbt(new NbtCompound()));
+        nbt.put("KWeapon", weapon.writeNbt(new NbtCompound()));
+        net.minecraft.nbt.NbtList st = new net.minecraft.nbt.NbtList();
+        stolen.forEach(s -> st.add(s.writeNbt(new NbtCompound())));
+        nbt.put("KStolen", st);
     }
 
     @Override
@@ -180,6 +359,10 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         super.readCustomDataFromNbt(nbt);
         setVariant(nbt.getInt("Variant"));
         setSitting(nbt.getBoolean("Sitting"));
+        tool = ItemStack.fromNbt(nbt.getCompound("KTool"));
+        weapon = ItemStack.fromNbt(nbt.getCompound("KWeapon"));
+        net.minecraft.nbt.NbtList st = nbt.getList("KStolen", 10);
+        for (int i = 0; i < st.size(); i++) stolen.add(ItemStack.fromNbt(st.getCompound(i)));
     }
 
     @Override
@@ -202,8 +385,10 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         controllers.add(new AnimationController<>(this, "main", 4, state -> {
             String a = getAnim();
             if (!a.isEmpty()) return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(a));
+            if (getState() == 2) return state.setAndContinue(CRAWL);
+            if (getState() == 1) return state.setAndContinue(state.isMoving() ? SNEAK_WALK : SNEAK);
             if (isSitting()) return state.setAndContinue(SIT);
-            return state.setAndContinue(state.isMoving() ? WALK : IDLE);
+            return state.setAndContinue(state.isMoving() ? (isSprinting() ? RUN : WALK) : IDLE);
         }));
     }
 

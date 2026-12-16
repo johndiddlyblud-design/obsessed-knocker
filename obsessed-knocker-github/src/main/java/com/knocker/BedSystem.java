@@ -42,10 +42,14 @@ public class BedSystem {
     }
 
     public static BlockPos findBed(ServerWorld w, BlockPos c, int r, boolean black) {
+        return findBed(w, c, r, black, null);
+    }
+
+    public static BlockPos findBed(ServerWorld w, BlockPos c, int r, boolean black, BlockPos exclude) {
         BlockPos best = null;
         for (BlockPos b : BlockPos.iterate(c.add(-r, -3, -r), c.add(r, 3, r))) {
             BlockState s = w.getBlockState(b);
-            if (!isBed(s) || s.get(BedBlock.PART) != BedPart.FOOT || s.isOf(Blocks.BLACK_BED) != black) continue;
+            if (!isBed(s) || s.get(BedBlock.PART) != BedPart.FOOT || s.isOf(Blocks.BLACK_BED) != black || s.get(BedBlock.OCCUPIED) || b.equals(exclude)) continue;
             if (best == null || b.getSquaredDistance(c) < best.getSquaredDistance(c)) best = b.toImmutable();
         }
         return best;
@@ -60,7 +64,19 @@ public class BedSystem {
             return;
         }
         KnockerEntity k = Knockers.ensure(p, 3);
-        if (k != null) lie(k, w, foot, "animation.knocker.lie_on_bed", null);
+        if (k != null) goLie(k, w, foot, "animation.knocker.lie_on_bed", null);
+    }
+
+    public static void goLie(KnockerEntity k, ServerWorld w, BlockPos foot, String anim, Vec3d towards) {
+        if (k.getWorld() != w || k.squaredDistanceTo(Vec3d.ofCenter(foot)) > 1600) {
+            lie(k, w, foot, anim, towards);
+            return;
+        }
+        k.setSitting(false);
+        k.bedFoot = foot;
+        k.bedAnim = anim == null ? "" : anim;
+        k.bedTowards = towards;
+        k.bedUntil = Scheduler.now + 400;
     }
 
     public static void lie(KnockerEntity k, ServerWorld w, BlockPos foot, String anim, Vec3d towards) {
@@ -112,13 +128,20 @@ public class BedSystem {
     }
 
     private static void onSleep(LivingEntity entity, BlockPos sleepPos) {
-        if (!(entity instanceof ServerPlayerEntity p) || BondState.bond(p) < 300 || Dialogue.RNG.nextDouble() > 0.75) return;
+        if (!(entity instanceof ServerPlayerEntity p) || BondState.tier(p) < 2) return;
         ServerWorld w = p.getServerWorld();
-        BlockPos black = findBed(w, sleepPos, 3, true);
-        if (black == null) return;
-        KnockerEntity k = Knockers.ensure(p, 3);
+        BlockPos own = footOf(w, sleepPos);
+        BlockPos bed = findBed(w, sleepPos, 3, true, own);
+        if (bed == null) bed = findBed(w, sleepPos, 3, false, own);
+        if (bed == null) {
+            placeBlackBed(p, true);
+            bed = findBed(w, sleepPos, 3, true, own);
+        }
+        if (bed == null) return;
+        KnockerEntity k = Knockers.nearest(p, 48);
+        if (k == null) k = Knockers.ensure(p, 3);
         if (k == null) return;
-        lie(k, w, black, null, Vec3d.ofCenter(sleepPos));
+        goLie(k, w, bed, null, Vec3d.ofCenter(sleepPos));
         SLEEPERS.put(p.getUuid(), k.getUuid());
     }
 

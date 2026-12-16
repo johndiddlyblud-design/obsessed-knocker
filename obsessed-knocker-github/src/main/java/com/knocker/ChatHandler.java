@@ -34,7 +34,7 @@ public class ChatHandler {
         });
     }
 
-    private static String norm(String s) {
+    public static String norm(String s) {
         return Normalizer.normalize(s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("['’]", "").replaceAll("[¿?¡!.,;:()\"*_~-]", " ").replaceAll("\\s+", " ").trim();
     }
 
@@ -64,6 +64,10 @@ public class ChatHandler {
         boolean near = Knockers.nearest(p, 24) != null;
         String action = null;
         boolean anywhere = false;
+        if (Config.dispatch(p, text, near)) {
+            LAST.put(p.getUuid(), Scheduler.now + 30);
+            return;
+        }
         if (text.matches("^(yes|yeah|yep|yup|sure|ok|okay|of course|alright)$")) action = "q_yes";
         else if (text.matches("^(no|nope|nah|not at all)$")) action = "q_no";
         else {

@@ -46,9 +46,24 @@ public class Menus {
                 body = "§7There are things he does not like to talk about easily.\n§8Choose your questions carefully.";
                 e = list("Were you ever human?", "c:wereYouHuman", "What did they do to you?", "c:whatDidTheyDo", "Do you know why they chose you?", "c:whyChooseYou", "What happened next?", "c:whatHappenedAfter", "Do you remember what you looked like?", "c:rememberLooks", "Do you remember your name?", "c:rememberName", "§f◄", "p:m1");
             }
+            case "bondp" -> {
+                int t = BondState.tier(bond);
+                String[] labels = {"Stranger. He does not know you yet.", "Watched. He has noticed you.", "Familiar. He feels something for you.", "Obsessed. He will never let you go."};
+                title = "§8Bond";
+                body = Dialogue.color(t) + "Bond: " + bond + "/500\n" + labels[t];
+                e = list(BondState.has(p, "k_pacifist") ? "§aCombat: OFF (he will not rush you)" : "§cCombat: ON (he may rush you)", "x:combat", "§f◄", "p:m1");
+            }
             case "phrases" -> {
                 title = "§8Phrases";
-                e = list("Go to hell", "c:customOpt1", "Lick me", "c:customOpt2", "Make me yours.", "c:customOpt3", "§f◄", "p:m1");
+                e = list("Go to hell", "c:customOpt1", "Lick me", "c:customOpt2", "Make me yours.", "c:customOpt3");
+                if (!Config.menuEntries().isEmpty()) e.add(new Entry("§dCustom phrases", "p:custom"));
+                e.add(new Entry("§f◄", "p:m1"));
+            }
+            case "custom" -> {
+                title = "§8Custom phrases";
+                e = new ArrayList<>();
+                for (String[] m : Config.menuEntries()) e.add(new Entry(m[0], "u:" + m[1]));
+                e.add(new Entry("§f◄", "p:phrases"));
             }
             case "actions" -> {
                 title = "§8Actions";
@@ -92,13 +107,18 @@ public class Menus {
             case 'c' -> Talk.category(p, arg);
             case 'p' -> open(p, arg);
             case 'o' -> Talk.order(p, arg);
+            case 'u' -> Config.runById(p, arg);
             default -> special(p, arg);
         }
     }
 
     private static void special(ServerPlayerEntity p, String what) {
         switch (what) {
-            case "bond" -> Talk.showBond(p);
+            case "bond" -> open(p, "bondp");
+            case "combat" -> {
+                BondState.flag(p, "k_pacifist", !BondState.has(p, "k_pacifist"));
+                open(p, "bondp");
+            }
             case "code" -> ServerPlayNetworking.send(p, Net.CODE_OPEN, PacketByteBufs.create());
             case "blackbed" -> BedSystem.placeBlackBed(p, false);
             case "lie" -> Cutscenes.lieAction(p);

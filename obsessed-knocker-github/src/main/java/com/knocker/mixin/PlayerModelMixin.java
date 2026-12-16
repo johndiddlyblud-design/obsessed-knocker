@@ -25,6 +25,11 @@ public abstract class PlayerModelMixin<T extends LivingEntity> extends BipedEnti
         super(root);
     }
 
+    @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
+    private void knocker$stand(T entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
+        if (entity instanceof AbstractClientPlayerEntity p && CutsceneClient.lockYaw(p.getUuid()) != null) sneaking = false;
+    }
+
     @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void knocker$pose(T entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
         if (entity instanceof AbstractClientPlayerEntity p && CutsceneClient.apply(p.getUuid(), head, body, rightArm, leftArm, rightLeg, leftLeg)) {

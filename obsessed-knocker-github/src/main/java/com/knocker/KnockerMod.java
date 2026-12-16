@@ -17,5 +17,8 @@ public class KnockerMod implements ModInitializer {
         Cutscenes.init();
         BedSystem.init();
         Events.init();
+        Mimic.init();
+        Config.init();
+        Behaviors.init();
     }
 }

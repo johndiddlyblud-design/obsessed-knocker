@@ -136,7 +136,7 @@ public class Cutscenes {
             if (Scheduler.now < SCENE_CD.getOrDefault(p.getUuid(), 0L)) continue;
             KnockerEntity k = Knockers.nearest(p, 3.5);
             if (k == null || k.isBusy()) continue;
-            scene(p, k);
+            scene(p, k, -1);
         }
     }
 
@@ -256,6 +256,10 @@ public class Cutscenes {
             Dialogue.say(p, "I already danced.", tier, 0);
             return;
         }
+        startDance(k);
+    }
+
+    private static void startDance(KnockerEntity k) {
         Dance d = new Dance();
         d.origin = k.getPos();
         d.until = Scheduler.now + 160;
@@ -263,6 +267,40 @@ public class Cutscenes {
         k.setLocked(true);
         k.setAnim("animation.knocker.dance_full");
         sound((ServerWorld) k.getWorld(), k.getPos(), ModSounds.SCARY_KNOCKER_DANCE_MUSIC, 1f, 1f);
+    }
+
+    private static void startWait(ServerPlayerEntity p, KnockerEntity k) {
+        Wait w = new Wait();
+        w.player = p.getUuid();
+        w.until = Scheduler.now + 160;
+        WAITS.put(k.getUuid(), w);
+        k.setLocked(true);
+    }
+
+    public static void run(ServerPlayerEntity p, String what) {
+        int tier = BondState.tier(p);
+        KnockerEntity k = Knockers.nearest(p, what.equals("dance") || what.equals("wait") ? 64 : 3.5);
+        if (k == null || busy(p)) return;
+        switch (what) {
+            case "hug" -> {
+                if (tier == 0) smack(p, k, 3, 1.3, 1);
+                else hug(p, k, tier);
+            }
+            case "pet" -> {
+                if (tier == 0) smack(p, k, 2, 0.85, 4);
+                else pet(p, k, tier);
+            }
+            case "hand" -> hand(p, k, tier);
+            case "dance" -> {
+                if (tier > 0) startDance(k);
+            }
+            case "wait" -> startWait(p, k);
+            case "scene" -> {
+                if (!k.isBusy()) scene(p, k, -1);
+            }
+            default -> {
+            }
+        }
     }
 
     public static void waitAction(ServerPlayerEntity p) {
@@ -275,11 +313,7 @@ public class Cutscenes {
             return;
         }
         Dialogue.respond(p, "waitKnocker", tier, 0);
-        Wait w = new Wait();
-        w.player = p.getUuid();
-        w.until = Scheduler.now + 160;
-        WAITS.put(k.getUuid(), w);
-        k.setLocked(true);
+        startWait(p, k);
     }
 
     private static JsonArray waitLines() {
@@ -418,8 +452,14 @@ public class Cutscenes {
         k.guardianUntil = Scheduler.now + 400;
     }
 
-    private static void scene(ServerPlayerEntity p, KnockerEntity k) {
-        int n = Dialogue.RNG.nextInt(3);
+    public static void runScene(ServerPlayerEntity p, int n) {
+        KnockerEntity k = Knockers.nearest(p, 16);
+        if (k == null || busy(p) || k.isBusy()) return;
+        scene(p, k, n);
+    }
+
+    private static void scene(ServerPlayerEntity p, KnockerEntity k, int forced) {
+        int n = forced >= 0 && forced < 3 ? forced : Dialogue.RNG.nextInt(3);
         int dur = SCENE_TICKS[n];
         float yaw = k.getYaw();
         double rad = Math.toRadians(yaw);

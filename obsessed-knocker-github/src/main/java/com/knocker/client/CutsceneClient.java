@@ -104,9 +104,9 @@ public class CutsceneClient {
     }
     private static final float RAD = (float) (Math.PI / 180);
 
-    private static Matrix4f local(JsonObject bones, String name, double t, float px, float py, float pz) {
+    private static Matrix4f local(JsonObject bones, String name, double t, float px, float py, float pz, boolean pos) {
         double[] r = bones.has(name) ? sample(bones.getAsJsonArray(name), t) : ZERO;
-        double[] p = bones.has(name + "Pos") ? sample(bones.getAsJsonArray(name + "Pos"), t) : ZERO;
+        double[] p = pos && bones.has(name + "Pos") ? sample(bones.getAsJsonArray(name + "Pos"), t) : ZERO;
         return new Matrix4f().translate(px + (float) p[0], py - (float) p[1], pz + (float) p[2])
                 .rotateZYX((float) r[2] * RAD * SIGN_Z, (float) r[1] * RAD * SIGN_Y, (float) r[0] * RAD * SIGN_X)
                 .translate(-px, -py, -pz);
@@ -126,16 +126,19 @@ public class CutsceneClient {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (a == null || mc.world == null || !anims.has(a.anim())) return false;
         double t = (time(mc) - a.start()) / 20.0;
-        JsonObject bones = anims.getAsJsonObject(a.anim()).getAsJsonObject("bones");
-        Matrix4f root = local(bones, "root", t, 0, 24, 0);
-        Matrix4f waist = new Matrix4f(root).mul(local(bones, "waist", t, 0, 12, 0));
-        Matrix4f torso = new Matrix4f(waist).mul(local(bones, "body", t, 0, 0, 0));
+        JsonObject anim = anims.getAsJsonObject(a.anim());
+        JsonObject bones = anim.getAsJsonObject("bones");
+        boolean tree = !anim.has("mode") || !anim.get("mode").getAsString().equals("flat");
+        Matrix4f root = local(bones, "root", t, 0, 24, 0, true);
+        Matrix4f waist = tree ? new Matrix4f(root).mul(local(bones, "waist", t, 0, 12, 0, true)) : root;
+        Matrix4f torso = tree ? new Matrix4f(waist).mul(local(bones, "body", t, 0, 0, 0, true)) : new Matrix4f(root).mul(local(bones, "body", t, 0, 0, 0, false));
+        Matrix4f upper = tree ? torso : root;
         place(body, torso, 0, 0, 0);
-        place(head, new Matrix4f(torso).mul(local(bones, "head", t, 0, 0, 0)), 0, 0, 0);
-        place(rightArm, new Matrix4f(torso).mul(local(bones, "rightArm", t, -5, 2, 0)), -5, 2, 0);
-        place(leftArm, new Matrix4f(torso).mul(local(bones, "leftArm", t, 5, 2, 0)), 5, 2, 0);
-        place(rightLeg, new Matrix4f(root).mul(local(bones, "rightLeg", t, -1.9f, 12, 0)), -1.9f, 12, 0);
-        place(leftLeg, new Matrix4f(root).mul(local(bones, "leftLeg", t, 1.9f, 12, 0)), 1.9f, 12, 0);
+        place(head, new Matrix4f(upper).mul(local(bones, "head", t, 0, 0, 0, tree)), 0, 0, 0);
+        place(rightArm, new Matrix4f(upper).mul(local(bones, "rightArm", t, -5, 2, 0, tree)), -5, 2, 0);
+        place(leftArm, new Matrix4f(upper).mul(local(bones, "leftArm", t, 5, 2, 0, tree)), 5, 2, 0);
+        place(rightLeg, new Matrix4f(root).mul(local(bones, "rightLeg", t, -1.9f, 12, 0, tree)), -1.9f, 12, 0);
+        place(leftLeg, new Matrix4f(root).mul(local(bones, "leftLeg", t, 1.9f, 12, 0, tree)), 1.9f, 12, 0);
         return true;
     }
 

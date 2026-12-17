@@ -86,6 +86,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     private int stateCache;
     private long leapCooldown;
     private long lastChase;
+    private Vec3d chaseGoal;
     private final Map<BlockPos, Boolean> openedDoors = new HashMap<>();
     public BlockPos bedFoot;
     public String bedAnim = "";
@@ -220,6 +221,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
 
     public void chase(Vec3d goal, double speed, boolean sprint) {
         lastChase = Scheduler.now;
+        chaseGoal = goal;
         setSprinting(sprint);
         boolean ok = getNavigation().startMovingTo(goal.x, goal.y, goal.z, speed);
         if (!ok || getNavigation().getCurrentPath() == null || !getNavigation().getCurrentPath().reachesTarget()) getMoveControl().moveTo(goal.x, goal.y, goal.z, speed);
@@ -267,9 +269,9 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     }
 
     private void leap() {
-        if (!isOnGround() || Scheduler.now < leapCooldown || !getMoveControl().isMoving()) return;
-        double dx = getMoveControl().getTargetX() - getX();
-        double dz = getMoveControl().getTargetZ() - getZ();
+        if (!isOnGround() || Scheduler.now < leapCooldown || chaseGoal == null || Scheduler.now - lastChase > 3) return;
+        double dx = chaseGoal.x - getX();
+        double dz = chaseGoal.z - getZ();
         double len = Math.hypot(dx, dz);
         if (len < 1.5) return;
         dx /= len;

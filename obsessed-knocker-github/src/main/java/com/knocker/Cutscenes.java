@@ -151,6 +151,7 @@ public class Cutscenes {
         LOCKS.put(p.getUuid(), l);
         p.networkHandler.requestTeleport(pPos.x, pPos.y, pPos.z, pYaw, 0);
         k.setLocked(true);
+        k.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, net.minecraft.item.ItemStack.EMPTY);
         k.setAnim(kAnim);
         send(p, p, pAnim, ticks, pYaw);
         for (ServerPlayerEntity o : PlayerLookup.tracking(p)) send(o, p, pAnim, ticks, pYaw);

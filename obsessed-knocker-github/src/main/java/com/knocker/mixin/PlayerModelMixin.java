@@ -27,6 +27,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> extends BipedEnti
 
     @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
     private void knocker$stand(T entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
+        CutsceneClient.reset(head, body, rightArm, leftArm, rightLeg, leftLeg);
         if (entity instanceof AbstractClientPlayerEntity p && CutsceneClient.lockYaw(p.getUuid()) != null) sneaking = false;
     }
 

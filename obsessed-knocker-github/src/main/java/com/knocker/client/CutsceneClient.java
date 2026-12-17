@@ -14,6 +14,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.option.Perspective;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 public class CutsceneClient {
     public static final float SIGN_X = 1f;
@@ -89,13 +92,33 @@ public class CutsceneClient {
         return new double[]{a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
     }
 
-    private static void pose(ModelPart part, JsonObject bones, String name, double t) {
-        if (part == null) return;
-        double[] r = bones.has(name) ? sample(bones.getAsJsonArray(name), t) : new double[]{0, 0, 0};
-        if (!bones.has(name) && !name.equals("head")) return;
-        part.pitch = (float) Math.toRadians(r[0]) * SIGN_X;
-        part.yaw = (float) Math.toRadians(r[1]) * SIGN_Y;
-        part.roll = (float) Math.toRadians(r[2]) * SIGN_Z;
+    private static final java.util.Map<ModelPart, float[]> BASE = new java.util.WeakHashMap<>();
+    private static final double[] ZERO = {0, 0, 0};
+
+    public static void reset(ModelPart... parts) {
+        for (ModelPart p : parts) {
+            float[] b = BASE.get(p);
+            if (b == null) BASE.put(p, new float[]{p.pivotX, p.pivotY, p.pivotZ});
+            else p.setPivot(b[0], b[1], b[2]);
+        }
+    }
+    private static final float RAD = (float) (Math.PI / 180);
+
+    private static Matrix4f local(JsonObject bones, String name, double t, float px, float py, float pz) {
+        double[] r = bones.has(name) ? sample(bones.getAsJsonArray(name), t) : ZERO;
+        double[] p = bones.has(name + "Pos") ? sample(bones.getAsJsonArray(name + "Pos"), t) : ZERO;
+        return new Matrix4f().translate(px + (float) p[0], py - (float) p[1], pz + (float) p[2])
+                .rotateZYX((float) r[2] * RAD * SIGN_Z, (float) r[1] * RAD * SIGN_Y, (float) r[0] * RAD * SIGN_X)
+                .translate(-px, -py, -pz);
+    }
+
+    private static void place(ModelPart part, Matrix4f w, float px, float py, float pz) {
+        Vector3f p = w.transformPosition(new Vector3f(px, py, pz));
+        Vector3f e = w.getNormalizedRotation(new Quaternionf()).getEulerAnglesZYX(new Vector3f());
+        part.setPivot(p.x, p.y, p.z);
+        part.pitch = e.x;
+        part.yaw = e.y;
+        part.roll = e.z;
     }
 
     public static boolean apply(UUID id, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg) {
@@ -104,25 +127,16 @@ public class CutsceneClient {
         if (a == null || mc.world == null || !anims.has(a.anim())) return false;
         double t = (time(mc) - a.start()) / 20.0;
         JsonObject bones = anims.getAsJsonObject(a.anim()).getAsJsonObject("bones");
-        pose(head, bones, "head", t);
-        pose(body, bones, "body", t);
-        pose(rightArm, bones, "rightArm", t);
-        pose(leftArm, bones, "leftArm", t);
-        pose(rightLeg, bones, "rightLeg", t);
-        pose(leftLeg, bones, "leftLeg", t);
+        Matrix4f root = local(bones, "root", t, 0, 24, 0);
+        Matrix4f waist = new Matrix4f(root).mul(local(bones, "waist", t, 0, 12, 0));
+        Matrix4f torso = new Matrix4f(waist).mul(local(bones, "body", t, 0, 0, 0));
+        place(body, torso, 0, 0, 0);
+        place(head, new Matrix4f(torso).mul(local(bones, "head", t, 0, 0, 0)), 0, 0, 0);
+        place(rightArm, new Matrix4f(torso).mul(local(bones, "rightArm", t, -5, 2, 0)), -5, 2, 0);
+        place(leftArm, new Matrix4f(torso).mul(local(bones, "leftArm", t, 5, 2, 0)), 5, 2, 0);
+        place(rightLeg, new Matrix4f(root).mul(local(bones, "rightLeg", t, -1.9f, 12, 0)), -1.9f, 12, 0);
+        place(leftLeg, new Matrix4f(root).mul(local(bones, "leftLeg", t, 1.9f, 12, 0)), 1.9f, 12, 0);
         return true;
-    }
-
-    public static float[] root(UUID id) {
-        Active a = ACTIVE.get(id);
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (a == null || mc.world == null || !anims.has(a.anim())) return null;
-        double t = (time(mc) - a.start()) / 20.0;
-        JsonObject bones = anims.getAsJsonObject(a.anim()).getAsJsonObject("bones");
-        if (!bones.has("root") && !bones.has("rootPos")) return null;
-        double[] r = bones.has("root") ? sample(bones.getAsJsonArray("root"), t) : new double[]{0, 0, 0};
-        double[] p = bones.has("rootPos") ? sample(bones.getAsJsonArray("rootPos"), t) : new double[]{0, 0, 0};
-        return new float[]{(float) p[0], (float) p[1], (float) p[2], (float) r[0], (float) r[1], (float) r[2]};
     }
 
     public static Float lockYaw(UUID id) {

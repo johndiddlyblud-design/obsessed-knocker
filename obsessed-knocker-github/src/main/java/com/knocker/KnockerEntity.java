@@ -76,6 +76,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     public long sitUntil;
     public long guardianUntil;
+    public long lastBreak;
     public String mode = "";
     public long modeUntil;
     public long nextMode;
@@ -422,7 +423,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 4, state -> {
             String a = getAnim();
-            if (!a.isEmpty()) return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(a));
+            if (!a.isEmpty()) return state.setAndContinue(a.equals("animation.knocker.mine") ? RawAnimation.begin().thenLoop(a) : RawAnimation.begin().thenPlayAndHold(a));
             if (getState() == 2) return state.setAndContinue(CRAWL);
             if (getState() == 1) return state.setAndContinue(state.isMoving() ? SNEAK_WALK : SNEAK);
             if (isSitting()) return state.setAndContinue(SIT);

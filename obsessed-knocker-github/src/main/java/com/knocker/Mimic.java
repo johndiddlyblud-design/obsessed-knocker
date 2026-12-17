@@ -14,6 +14,7 @@ public class Mimic {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, be) -> {
             if (world.isClient || !(player instanceof ServerPlayerEntity p)) return;
             KnockerEntity k = Knockers.nearest(p, 32);
+            if (k != null) k.lastBreak = Scheduler.now;
             if (k == null || k.isBusy() || k.mineTarget != null || k.mimicTarget != null) return;
             BlockPos target = find(world, pos, state);
             if (target == null) return;

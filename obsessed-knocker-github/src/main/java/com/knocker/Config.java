@@ -96,7 +96,8 @@ public class Config {
                     return 1;
                 }))
                 .then(CommandManager.literal("config").executes(ctx -> {
-                    ctx.getSource().sendFeedback(() -> Text.literal("Config file: " + file().toAbsolutePath()), false);
+                    String v = FabricLoader.getInstance().getModContainer("knocker").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
+                    ctx.getSource().sendFeedback(() -> Text.literal("Obsessed Knocker " + v + " | config file: " + file().toAbsolutePath()), false);
                     return 1;
                 }))));
     }

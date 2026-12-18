@@ -65,7 +65,7 @@ public class MimicAttackGoal extends Goal {
     private void hit(LivingEntity t, boolean crit) {
         cooldown = Scheduler.now + 12;
         jumper = Dialogue.RNG.nextDouble() < 0.8;
-        k.swingHand(Hand.MAIN_HAND);
+        k.attackSwing();
         if (!crit) {
             k.tryAttack(t);
             k.wearHeld();

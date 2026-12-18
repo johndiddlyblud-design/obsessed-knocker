@@ -6,7 +6,8 @@
     "PlayerModelMixin",
     "LivingRendererMixin",
     "PlayerRendererMixin",
-    "KeyboardInputMixin"
+    "KeyboardInputMixin",
+    "ChatHudMixin"
   ],
   "injectors": {
     "defaultRequire": 1

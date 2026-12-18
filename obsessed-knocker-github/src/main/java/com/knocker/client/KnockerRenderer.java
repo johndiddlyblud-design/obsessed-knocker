@@ -1,5 +1,6 @@
 package com.knocker.client;
 
+import com.knocker.Config;
 import com.knocker.KnockerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
@@ -28,7 +29,8 @@ public class KnockerRenderer extends GeoEntityRenderer<KnockerEntity> {
 
             @Override
             protected void renderStackForBone(MatrixStack poseStack, GeoBone bone, ItemStack stack, KnockerEntity k, VertexConsumerProvider bufferSource, float partialTick, int packedLight, int packedOverlay) {
-                poseStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-90f));
+                poseStack.translate(Config.itemX(), Config.itemY(), Config.itemZ());
+                poseStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float) Config.itemPitch()));
                 super.renderStackForBone(poseStack, bone, stack, k, bufferSource, partialTick, packedLight, packedOverlay);
             }
 

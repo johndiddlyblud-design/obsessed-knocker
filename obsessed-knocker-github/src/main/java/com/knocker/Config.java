@@ -1,5 +1,6 @@
 package com.knocker;
 
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -33,7 +36,74 @@ public class Config {
     private static Map<String, Edit> overrides = Map.of();
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
     private static long modified;
+    private static double sForward;
+    private static double sSide;
+    private static double sUp;
+    private static double sRotate;
+    private static String sPose = "tree";
+    private static double iX;
+    private static double iY = -0.1;
+    private static double iZ;
+    private static double iPitch = -90;
     private static boolean hauntAuto = true;
+
+    public static double sceneForward() {
+        return sForward;
+    }
+
+    public static double sceneSide() {
+        return sSide;
+    }
+
+    public static double sceneUp() {
+        return sUp;
+    }
+
+    public static double sceneRotate() {
+        return sRotate;
+    }
+
+    public static String scenePose() {
+        return sPose;
+    }
+
+    public static double itemX() {
+        return iX;
+    }
+
+    public static double itemY() {
+        return iY;
+    }
+
+    public static double itemZ() {
+        return iZ;
+    }
+
+    public static double itemPitch() {
+        return iPitch;
+    }
+
+    private static double num(JsonObject o, String k, double def) {
+        return o.has(k) ? o.get(k).getAsDouble() : def;
+    }
+
+    public static JsonObject readRoot() {
+        load();
+        try {
+            return JsonParser.parseString(Files.readString(file())).getAsJsonObject();
+        } catch (Exception e) {
+            return new JsonObject();
+        }
+    }
+
+    public static void save(JsonObject root) {
+        try {
+            Files.writeString(file(), new GsonBuilder().setPrettyPrinting().create().toJson(root));
+        } catch (IOException e) {
+            LOG.warn("Could not save Knocker config: {}", e.toString());
+        }
+        load();
+    }
     private static int hauntGap = 1800;
 
     public static boolean hauntAuto() {
@@ -48,6 +118,8 @@ public class Config {
             {
               "_help": "Edit and save this file while the game runs; it reloads on its own (or use /knocker reload). Keys starting with _ are ignored.",
               "haunting": {"auto": true, "gap": 1800},
+              "scenes": {"forward": 0.0, "side": 0.0, "up": 0.0, "rotate": 0.0, "pose": "tree"},
+              "render": {"itemX": 0.0, "itemY": -0.1, "itemZ": 0.0, "itemPitch": -90.0},
               "phrases": [],
               "overrides": {},
               "_examples": {
@@ -98,6 +170,7 @@ public class Config {
                 .then(CommandManager.literal("config").executes(ctx -> {
                     String v = FabricLoader.getInstance().getModContainer("knocker").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
                     ctx.getSource().sendFeedback(() -> Text.literal("Obsessed Knocker " + v + " | config file: " + file().toAbsolutePath()), false);
+                    if (ctx.getSource().getEntity() instanceof ServerPlayerEntity sp) ServerPlayNetworking.send(sp, Net.CONFIG_OPEN, PacketByteBufs.create());
                     return 1;
                 }))));
     }
@@ -160,6 +233,17 @@ public class Config {
             JsonObject hg = root.has("haunting") ? root.getAsJsonObject("haunting") : new JsonObject();
             hauntAuto = !hg.has("auto") || hg.get("auto").getAsBoolean();
             hauntGap = hg.has("gap") ? hg.get("gap").getAsInt() : 1800;
+            JsonObject sc = root.has("scenes") ? root.getAsJsonObject("scenes") : new JsonObject();
+            sForward = num(sc, "forward", 0);
+            sSide = num(sc, "side", 0);
+            sUp = num(sc, "up", 0);
+            sRotate = num(sc, "rotate", 0);
+            sPose = sc.has("pose") ? sc.get("pose").getAsString() : "tree";
+            JsonObject rn = root.has("render") ? root.getAsJsonObject("render") : new JsonObject();
+            iX = num(rn, "itemX", 0);
+            iY = num(rn, "itemY", -0.1);
+            iZ = num(rn, "itemZ", 0);
+            iPitch = num(rn, "itemPitch", -90);
             phrases = ps;
             overrides = ov;
             return null;

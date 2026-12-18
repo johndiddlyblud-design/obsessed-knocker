@@ -26,6 +26,7 @@ public class KnockerClient implements ClientModInitializer {
             for (int i = 0; i < n; i++) labels.add(buf.readString());
             client.execute(() -> client.setScreen(new MenuScreen(title, body, labels)));
         });
+        ClientPlayNetworking.registerGlobalReceiver(Net.CONFIG_OPEN, (client, handler, buf, sender) -> client.execute(() -> client.setScreen(new ConfigScreen(null))));
         ClientPlayNetworking.registerGlobalReceiver(Net.VIGNETTE, (client, handler, buf, sender) -> {
             int ticks = buf.readVarInt();
             client.execute(() -> CutsceneClient.vignette(ticks));

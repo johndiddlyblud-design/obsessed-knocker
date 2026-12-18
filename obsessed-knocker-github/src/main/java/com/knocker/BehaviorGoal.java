@@ -193,7 +193,7 @@ public class BehaviorGoal extends Goal {
         k.getNavigation().stop();
         if (Scheduler.now < cooldown || Cutscenes.busy(p)) return;
         cooldown = Scheduler.now + 20;
-        k.swingHand(Hand.MAIN_HAND);
+        k.attackSwing();
         p.damage(k.getDamageSources().mobAttack(k), 5f);
         p.takeKnockback(0.5, k.getX() - p.getX(), k.getZ() - p.getZ());
     }

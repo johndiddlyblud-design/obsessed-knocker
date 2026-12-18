@@ -87,7 +87,7 @@ public class Menus {
                 body = "§7Quick replies.";
                 e = list("Yes", "c:q_yes", "No", "c:q_no", "Hello", "c:q_hello", "What are you looking at?", "c:q_watching", "What are you looking for here?", "c:q_want", "What is your name?", "c:q_who", "Thank you", "c:q_thanks", "Sorry", "c:q_sorry", "See you later", "c:q_bye", "Come here", "c:q_come", "Shut up", "c:q_shutup", "All good", "c:q_ok", "§8[ Back ]", "p:soc6");
             }
-            default -> e = list("§f►", "p:m2", "Who are you?", "c:whoAreYou", "Are you watching me?", "c:areYouWatching", "Are you real?", "c:areYouReal", "Why me?", "c:whyMe", "How long have you been here?", "c:howLong", "What do you want?", "c:whatDoYouWant", "§cFind me", "c:findMe", "Help", "c:help", "§6View bond", "x:bond", "§8Story Event", "p:event", "§bActions", "p:actions", "§dPhrases", "p:phrases", "§eRedeem codes", "x:code", "§5Social", "p:soc5");
+            default -> e = list("§f►", "p:m2", "Who are you?", "c:whoAreYou", "Are you watching me?", "c:areYouWatching", "Are you real?", "c:areYouReal", "Why me?", "c:whyMe", "How long have you been here?", "c:howLong", "What do you want?", "c:whatDoYouWant", "§cFind me", "c:findMe", "Help", "c:help", "§6View bond", "x:bond", "§8Story Event", "p:event", "§bActions", "p:actions", "§dPhrases", "p:phrases", "§eRedeem codes", "x:code", "§5Social", "p:soc5", "§7Mod settings", "x:config");
         }
         OPEN.put(p.getUuid(), e);
         PacketByteBuf buf = PacketByteBufs.create();
@@ -114,6 +114,7 @@ public class Menus {
 
     private static void special(ServerPlayerEntity p, String what) {
         switch (what) {
+            case "config" -> ServerPlayNetworking.send(p, Net.CONFIG_OPEN, PacketByteBufs.create());
             case "bond" -> open(p, "bondp");
             case "combat" -> {
                 BondState.flag(p, "k_pacifist", !BondState.has(p, "k_pacifist"));

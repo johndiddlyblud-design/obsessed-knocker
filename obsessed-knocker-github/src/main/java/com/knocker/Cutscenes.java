@@ -199,7 +199,7 @@ public class Cutscenes {
     private static void smack(ServerPlayerEntity p, KnockerEntity k, float dmg, double kb, int delay) {
         Vec3d d = dirTo(k, p);
         k.refreshPositionAndAngles(k.getX(), k.getY(), k.getZ(), Knockers.yaw(d.x, d.z), 0);
-        k.swingHand(Hand.MAIN_HAND);
+        k.attackSwing();
         Scheduler.later(delay, () -> {
             p.damage(p.getDamageSources().mobAttack(k), dmg);
             p.takeKnockback(kb, -d.x, -d.z);
@@ -470,14 +470,14 @@ public class Cutscenes {
         Vec3d c = o.add(fx * 0.5, 0, fz * 0.5);
         double sep = 0.88 - SCENE_ROOT_Z[n] / 16.0;
         Vec3d kPos = c.add(-fx * sep / 2, 0, -fz * sep / 2);
-        Vec3d spot = kPos.add(fx * 0.88, 0, fz * 0.88);
+        Vec3d spot = kPos.add(fx * 0.88 + fx * Config.sceneForward() - Math.cos(rad) * Config.sceneSide(), 0, fz * 0.88 + fz * Config.sceneForward() - Math.sin(rad) * Config.sceneSide());
         ServerWorld w = p.getServerWorld();
         for (Vec3d v : new Vec3d[]{kPos, spot}) {
             BlockPos b = BlockPos.ofFloored(v);
             if (!w.getBlockState(b).getCollisionShape(w, b).isEmpty() || !w.getBlockState(b.up()).getCollisionShape(w, b.up()).isEmpty()) return;
         }
         SCENE_CD.put(p.getUuid(), Scheduler.now + dur + 1200);
-        begin(p, k, spot, yaw, kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
+        begin(p, k, spot, yaw + (float) Config.sceneRotate(), kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
         Scheduler.later(dur, () -> Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3));
     }
 }

@@ -16,6 +16,9 @@
     ],
     "client": [
       "com.knocker.client.KnockerClient"
+    ],
+    "modmenu": [
+      "com.knocker.client.KnockerModMenu"
     ]
   },
   "depends": {
@@ -27,5 +30,8 @@
   },
   "mixins": [
     "knocker.mixins.json"
-  ]
+  ],
+  "suggests": {
+    "modmenu": "*"
+  }
 }

@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import com.knocker.Config;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.model.ModelPart;
@@ -128,8 +129,9 @@ public class CutsceneClient {
         double t = (time(mc) - a.start()) / 20.0;
         JsonObject anim = anims.getAsJsonObject(a.anim());
         JsonObject bones = anim.getAsJsonObject("bones");
-        boolean tree = !anim.has("mode") || !anim.get("mode").getAsString().equals("flat");
+        boolean tree = !anim.has("mode") || !Config.scenePose().equals("flat");
         Matrix4f root = local(bones, "root", t, 0, 24, 0, true);
+        if (a.anim().contains("escena")) root = new Matrix4f().translate(0, -(float) (Config.sceneUp() * 16), 0).mul(root);
         Matrix4f waist = tree ? new Matrix4f(root).mul(local(bones, "waist", t, 0, 12, 0, true)) : root;
         Matrix4f torso = tree ? new Matrix4f(waist).mul(local(bones, "body", t, 0, 0, 0, true)) : new Matrix4f(root).mul(local(bones, "body", t, 0, 0, 0, false));
         Matrix4f upper = tree ? torso : root;

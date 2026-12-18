@@ -4,6 +4,10 @@ Needs Fabric API and GeckoLib 4.8.6 (Fabric, 1.20.1) in the mods folder.
 
 Build: push to GitHub and download the artifact from the Actions tab, or run `gradle build` (Java 17, Gradle 8.12).
 
+## Settings screen
+
+Open it with Mod Menu (Mods, Obsessed Knocker, the settings button), with `/knocker config`, or with the Mod settings button in his menu. It edits `config/knocker.json`: night behaviours, scene placement (forward, sideways, height, turn, pose), the held item position and tilt, your custom phrases and edits to his built-in replies. Save and close writes the file and applies it immediately. Escape discards.
+
 ## Custom phrases
 
 Edit `config/knocker.json` (created on first launch). It reloads by itself within 5 seconds, or run `/knocker reload`. `/knocker config` prints the file path.

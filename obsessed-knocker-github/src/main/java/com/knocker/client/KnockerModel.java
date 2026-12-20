@@ -32,10 +32,30 @@ public class KnockerModel extends GeoModel<KnockerEntity> {
     @Override
     public void setCustomAnimations(KnockerEntity e, long id, AnimationState<KnockerEntity> state) {
         super.setCustomAnimations(e, id, state);
-        CoreGeoBone head = getAnimationProcessor().getBone("head");
-        if (head == null) return;
         EntityModelData d = state.getData(DataTickets.ENTITY_MODEL_DATA);
-        head.setRotX(d.headPitch() * MathHelper.RADIANS_PER_DEGREE);
-        head.setRotY(d.netHeadYaw() * MathHelper.RADIANS_PER_DEGREE);
+        float pitch = d.headPitch() * MathHelper.RADIANS_PER_DEGREE;
+        CoreGeoBone head = getAnimationProcessor().getBone("head");
+        if (head != null) {
+            head.setRotX(pitch - (e.getState() == 1 ? 0.5f : 0));
+            head.setRotY(d.netHeadYaw() * MathHelper.RADIANS_PER_DEGREE);
+        }
+        float swing = e.getHandSwingProgress(state.getPartialTick());
+        if (swing <= 0) return;
+        CoreGeoBone body = getAnimationProcessor().getBone("body");
+        CoreGeoBone right = getAnimationProcessor().getBone("rightArm");
+        CoreGeoBone left = getAnimationProcessor().getBone("leftArm");
+        float by = MathHelper.sin(MathHelper.sqrt(swing) * (float) (Math.PI * 2)) * 0.2f;
+        float f = 1 - swing;
+        f *= f;
+        f *= f;
+        float g = MathHelper.sin((1 - f) * (float) Math.PI);
+        float h = MathHelper.sin(swing * (float) Math.PI) * -(pitch - 0.7f) * 0.75f;
+        if (body != null) body.setRotY(body.getRotY() + by);
+        if (left != null) left.setRotX(left.getRotX() + by);
+        if (right != null) {
+            right.setRotX(right.getRotX() - (g * 1.2f + h));
+            right.setRotY(right.getRotY() + by * 2);
+            right.setRotZ(right.getRotZ() + MathHelper.sin(swing * (float) Math.PI) * -0.4f);
+        }
     }
 }

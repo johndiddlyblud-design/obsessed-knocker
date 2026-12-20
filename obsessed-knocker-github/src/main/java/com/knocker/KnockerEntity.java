@@ -323,13 +323,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     }
 
     public void attackSwing() {
-        if (!getWorld().isClient) triggerAnim("attack", "swing");
-    }
-
-    @Override
-    public boolean tryAttack(Entity target) {
-        attackSwing();
-        return super.tryAttack(target);
+        swingHand(Hand.MAIN_HAND);
     }
 
     public String getAnim() {
@@ -442,10 +436,9 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<KnockerEntity>(this, "attack", 0, state -> PlayState.STOP).triggerableAnim("swing", RawAnimation.begin().thenPlay("animation.knocker.swing")));
         controllers.add(new AnimationController<>(this, "main", 4, state -> {
             String a = getAnim();
-            if (!a.isEmpty()) return state.setAndContinue(a.equals("animation.knocker.mine") ? RawAnimation.begin().thenLoop(a) : RawAnimation.begin().thenPlayAndHold(a));
+            if (!a.isEmpty()) return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(a));
             if (getState() == 2) return state.setAndContinue(CRAWL);
             if (getState() == 1) return state.setAndContinue(state.isMoving() ? SNEAK_WALK : SNEAK);
             if (isSitting()) return state.setAndContinue(SIT);

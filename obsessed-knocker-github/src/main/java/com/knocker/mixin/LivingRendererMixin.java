@@ -1,11 +1,13 @@
 package com.knocker.mixin;
 
+import com.knocker.Config;
 import com.knocker.client.CutsceneClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,6 +30,16 @@ public abstract class LivingRendererMixin {
         e.prevBodyYaw = lock;
         e.headYaw = lock;
         e.prevHeadYaw = lock;
+    }
+
+    @Inject(method = "setupTransforms(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/client/util/math/MatrixStack;FFF)V", at = @At("TAIL"))
+    private void knocker$legacyRoot(LivingEntity e, MatrixStack m, float f, float g, float h, CallbackInfo ci) {
+        if (!(e instanceof AbstractClientPlayerEntity)) return;
+        float[] r = CutsceneClient.legacyRoot(e.getUuid());
+        if (r == null) return;
+        m.translate(-r[0] / 16f, r[1] / 16f + (float) Config.sceneUp(), r[2] / 16f);
+        float rad = (float) (Math.PI / 180);
+        m.multiply(new Quaternionf().rotationZYX(r[5] * rad * CutsceneClient.SIGN_Z, -r[4] * rad * CutsceneClient.SIGN_Y, -r[3] * rad * CutsceneClient.SIGN_X));
     }
 
     @Inject(method = "render(Lnet/minecraft/entity/LivingEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At("RETURN"))

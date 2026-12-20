@@ -459,6 +459,13 @@ public class Cutscenes {
         scene(p, k, n);
     }
 
+    private static void slimes(ServerWorld w, UUID id, Vec3d pos, int delay) {
+        Lock l = LOCKS.get(id);
+        if (l == null || Scheduler.now >= l.until) return;
+        sound(w, pos, SoundEvents.ENTITY_SLIME_ATTACK, 1f, 1f);
+        Scheduler.later(delay, () -> slimes(w, id, pos, Math.max(3, (int) (delay * 0.85))));
+    }
+
     private static void scene(ServerPlayerEntity p, KnockerEntity k, int forced) {
         int n = forced >= 0 && forced < 3 ? forced : Dialogue.RNG.nextInt(3);
         int dur = SCENE_TICKS[n];
@@ -478,6 +485,16 @@ public class Cutscenes {
         }
         SCENE_CD.put(p.getUuid(), Scheduler.now + dur + 1200);
         begin(p, k, spot, yaw + (float) Config.sceneRotate(), kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
-        Scheduler.later(dur, () -> Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3));
+        UUID id = p.getUuid();
+        if (n == 1) slimes(w, id, spot, 36);
+        Scheduler.later(dur, () -> {
+            p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(ModEffects.LOVE, 3600));
+            if (n == 1) {
+                StopSoundS2CPacket stop = new StopSoundS2CPacket(SoundEvents.ENTITY_SLIME_ATTACK.getId(), SoundCategory.NEUTRAL);
+                p.networkHandler.sendPacket(stop);
+                for (ServerPlayerEntity o : PlayerLookup.tracking(p)) o.networkHandler.sendPacket(stop);
+            }
+            Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3);
+        });
     }
 }

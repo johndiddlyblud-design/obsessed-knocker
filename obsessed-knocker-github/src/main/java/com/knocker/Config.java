@@ -40,7 +40,6 @@ public class Config {
     private static double sSide;
     private static double sUp;
     private static double sRotate;
-    private static String sPose = "tree";
     private static double iX;
     private static double iY = -0.1;
     private static double iZ;
@@ -61,10 +60,6 @@ public class Config {
 
     public static double sceneRotate() {
         return sRotate;
-    }
-
-    public static String scenePose() {
-        return sPose;
     }
 
     public static double itemX() {
@@ -118,7 +113,7 @@ public class Config {
             {
               "_help": "Edit and save this file while the game runs; it reloads on its own (or use /knocker reload). Keys starting with _ are ignored.",
               "haunting": {"auto": true, "gap": 1800},
-              "scenes": {"forward": 0.0, "side": 0.0, "up": 0.0, "rotate": 0.0, "pose": "tree"},
+              "scenes": {"forward": 0.0, "side": 0.0, "up": 0.0, "rotate": 0.0},
               "render": {"itemX": 0.0, "itemY": -0.1, "itemZ": 0.0, "itemPitch": -90.0},
               "phrases": [],
               "overrides": {},
@@ -238,7 +233,6 @@ public class Config {
             sSide = num(sc, "side", 0);
             sUp = num(sc, "up", 0);
             sRotate = num(sc, "rotate", 0);
-            sPose = sc.has("pose") ? sc.get("pose").getAsString() : "tree";
             JsonObject rn = root.has("render") ? root.getAsJsonObject("render") : new JsonObject();
             iX = num(rn, "itemX", 0);
             iY = num(rn, "itemY", -0.1);

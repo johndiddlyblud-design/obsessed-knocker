@@ -9,6 +9,7 @@ public class KnockerMod implements ModInitializer {
     public void onInitialize() {
         org.slf4j.LoggerFactory.getLogger("knocker").info("Obsessed Knocker {} loaded", net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(ID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?"));
         ModSounds.init();
+        ModEffects.init();
         ModEntities.init();
         ModItems.init();
         Dialogue.load();

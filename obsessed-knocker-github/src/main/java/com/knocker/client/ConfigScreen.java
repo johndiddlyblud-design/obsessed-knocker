@@ -25,7 +25,6 @@ public class ConfigScreen extends FormScreen {
         s.field("Scene: player sideways offset (blocks)", number(sc, "side", 0), numberSetter(sc, "side", false));
         s.field("Scene: player height offset (blocks)", number(sc, "up", 0), numberSetter(sc, "up", false));
         s.field("Scene: player turn (degrees)", number(sc, "rotate", 0), numberSetter(sc, "rotate", false));
-        s.cycle("Scene 1 and 3 pose", List.of("tree", "flat"), () -> str(sc, "pose", "tree"), v -> sc.addProperty("pose", v));
         JsonObject r = obj(root, "render");
         s.field("Held item: sideways", number(r, "itemX", 0), numberSetter(r, "itemX", false));
         s.field("Held item: up/down", number(r, "itemY", -0.1), numberSetter(r, "itemY", false));

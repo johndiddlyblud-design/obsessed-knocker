@@ -4,5 +4,6 @@
  "item.knocker.knocker_book": "Knocker's Book",
  "item.knocker.pet_rock": "Pet Rock",
  "item.knocker.whisper": "The Whisper",
- "item.knocker.knocker_spawn_egg": "Spawn §4The Knocker"
+ "item.knocker.knocker_spawn_egg": "Spawn §4The Knocker",
+ "effect.knocker.love": "Love"
 }

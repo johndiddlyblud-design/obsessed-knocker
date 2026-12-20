@@ -4,6 +4,10 @@ Needs Fabric API and GeckoLib 4.8.6 (Fabric, 1.20.1) in the mods folder.
 
 Build: push to GitHub and download the artifact from the Actions tab, or run `gradle build` (Java 17, Gradle 8.12).
 
+## Love effect
+
+Playing any of the three sneak scenes gives you the Love effect for 3 minutes: your hunger does not go down and each hunger icon gets a pink outline. You can also give it with `/effect give @s knocker:love`.
+
 ## Settings screen
 
 Open it with Mod Menu (Mods, Obsessed Knocker, the settings button), with `/knocker config`, or with the Mod settings button in his menu. It edits `config/knocker.json`: night behaviours, scene placement (forward, sideways, height, turn, pose), the held item position and tilt, your custom phrases and edits to his built-in replies. Save and close writes the file and applies it immediately. Escape discards.
@@ -28,4 +32,4 @@ To make a phrase trigger a built-in reply, use `"actions": ["category:NAME"]`.
 
 Category names: afraidOf, ambient, areYouFollowing, areYouReal, areYouWatching, beFriends, beenThinking, builtHouse, caughtYou, comeCloser, compliment, customOpt1, customOpt2, customOpt3, doYouLoveMe, doYouRemember, doYouSleep, doneBefore, dontGo, findCave, findMe, findVillage, followOff, followOn, goAway, goingMining, goodMorning, goodNight, goodbye, hello, help, howLong, howMuch, hug, hugKnocker, iCanHearYou, iKnow, iLoveYou, iMissYou, iSeeYou, imSad, kiss, lieOnBed, missedYou, needFood, no, notScared, notYours, pathetic, petKnocker, pleaseLeave, poem, proveIt, q_bye, q_come, q_hello, q_no, q_ok, q_shutup, q_sorry, q_thanks, q_want, q_watching, q_who, q_yes, rememberGoAway, rememberILoveYou, rememberLooks, rememberName, romantic, secret, silence, sitObey, sitRefuse, sorry, standUp, stayWithMe, stopWatching, tellTrue, thankYou, thinkOfMe, waitKnocker, wereYouHuman, whatAreYou, whatDidTheyDo, whatDoYouLike, whatDoYouWant, whatHappenedAfter, whenNotHere, whereDay, whoAreYou, whyChooseYou, whyMe, yes, youScareMe, youreNotReal
 
-Credits: Bedrock addon by Poosh, original concept by m_productions15.
+Credits: mod by sooy. Bedrock addon by Poosh, original concept by m_productions15.

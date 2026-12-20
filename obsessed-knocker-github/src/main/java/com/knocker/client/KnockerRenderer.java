@@ -2,6 +2,7 @@ package com.knocker.client;
 
 import com.knocker.Config;
 import com.knocker.KnockerEntity;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
@@ -39,5 +40,10 @@ public class KnockerRenderer extends GeoEntityRenderer<KnockerEntity> {
                 return bone.getName().equals("rightItem") ? ModelTransformationMode.THIRD_PERSON_RIGHT_HAND : ModelTransformationMode.THIRD_PERSON_LEFT_HAND;
             }
         });
+    }
+
+    @Override
+    public boolean hasLabel(KnockerEntity e) {
+        return MinecraftClient.isHudEnabled() && e.hasCustomName() && dispatcher.getSquaredDistanceToCamera(e) < 4096;
     }
 }

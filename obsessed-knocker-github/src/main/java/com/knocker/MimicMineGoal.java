@@ -91,7 +91,6 @@ public class MimicMineGoal extends Goal {
         boolean useTool = !k.tool.isEmpty() && (s.isToolRequired() ? k.tool.isSuitableFor(s) : k.tool.getMiningSpeedMultiplier(s) > 1f);
         ItemStack held = useTool ? k.tool : ItemStack.EMPTY;
         if (k.getMainHandStack() != held) k.equipStack(EquipmentSlot.MAINHAND, held);
-        if (!k.getAnim().equals(MINE)) k.setAnim(MINE);
         if (total == 0) {
             float speed = held.getMiningSpeedMultiplier(s);
             boolean suitable = !s.isToolRequired() || held.isSuitableFor(s);

@@ -8,9 +8,13 @@
     "PlayerRendererMixin",
     "KeyboardInputMixin",
     "ChatHudMixin",
-    "InGameHudMixin"
+    "InGameHudMixin",
+    "CameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "mixins": [
+    "MinecraftServerMixin"
+  ]
 }

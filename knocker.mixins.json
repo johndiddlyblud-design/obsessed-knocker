@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "com.knocker.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "PlayerModelMixin",
+    "LivingRendererMixin",
+    "PlayerRendererMixin",
+    "KeyboardInputMixin",
+    "ChatHudMixin",
+    "InGameHudMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

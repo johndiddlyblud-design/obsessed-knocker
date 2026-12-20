@@ -81,11 +81,11 @@ public class BehaviorGoal extends Goal {
             if (Dialogue.RNG.nextInt(8) == 0) {
                 Vec3d front = p.getPos().add(p.getRotationVec(1f).multiply(1, 0, 1).normalize().multiply(1.5));
                 k.requestTeleport(front.x, p.getY(), front.z);
-                k.getWorld().playSound(null, p.getBlockPos(), ModSounds.SCARY_KNOCKER_SCARE, SoundCategory.HOSTILE, 1f, 1f);
+                k.getWorld().playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.NEUTRAL, 1f, 1f);
             }
             Behaviors.line(p, "rush");
         } else if (k.mode.equals("burn")) {
-            k.getWorld().playSound(null, k.getBlockPos(), ModSounds.SCARY_KNOCKER_SCARE, SoundCategory.HOSTILE, 1f, 0.444f);
+            k.getWorld().playSound(null, k.getBlockPos(), SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.NEUTRAL, 1f, 1f);
             Behaviors.line(p, "burn");
         }
     }
@@ -172,8 +172,8 @@ public class BehaviorGoal extends Goal {
             phase = 1;
             phaseAt = Scheduler.now;
             k.getNavigation().stop();
-            if (window) knock(w, target, ModSounds.SCARY_SOUNDWINDOW_SAY, 0.666f);
-            else knock(w, target, ModSounds.SCARY_SOUNDDOOR_SAY, 2.66f);
+            if (window) knock(w, target, SoundEvents.BLOCK_GLASS_HIT, 1f);
+            else knock(w, target, SoundEvents.BLOCK_WOOD_HIT, 3f);
         } else if (Scheduler.now - phaseAt >= 150) {
             if (p.squaredDistanceTo(k) < 2304) BondState.add(p, 1);
             k.mode = "";

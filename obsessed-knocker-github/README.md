@@ -4,6 +4,10 @@ Needs Fabric API and GeckoLib 4.8.6 (Fabric, 1.20.1) in the mods folder.
 
 Build: push to GitHub and download the artifact from the Actions tab, or run `gradle build` (Java 17, Gradle 8.12).
 
+## Gear
+
+Right-click him with a pickaxe, shovel, hoe, axe or sword and he takes it. Swords and spare axes go to his weapon slot, other tools to his tool slot. He mines with whichever of the two is fastest for the block and fights with whichever hits harder. Right-click with armor to dress him; he wears it visibly. Crouch and right-click with an empty hand to take everything back.
+
 ## Love effect
 
 Playing any of the three sneak scenes gives you the Love effect for 3 minutes: your hunger does not go down and each hunger icon gets a pink outline. You can also give it with `/effect give @s knocker:love`.

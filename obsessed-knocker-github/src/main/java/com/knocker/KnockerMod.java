@@ -21,6 +21,7 @@ public class KnockerMod implements ModInitializer {
         Events.init();
         Mimic.init();
         Config.init();
+        KnockerTab.init();
         Behaviors.init();
     }
 }

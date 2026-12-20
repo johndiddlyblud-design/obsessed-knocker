@@ -435,10 +435,10 @@ public class Cutscenes {
         });
         Scheduler.later(51, () -> {
             sound(w, p.getPos(), SoundEvents.ENTITY_PLAYER_HURT, 0.8f, 0.68f);
-            sound(w, kneel, ModSounds.SCARY_KNOCKER_CHOKE_DRONE, 1f, 1f);
+            sound(w, kneel, SoundEvents.ENTITY_PLAYER_HURT_DROWN, 1f, 1f);
             vignette(p, 176);
         });
-        Scheduler.later(227, () -> p.networkHandler.sendPacket(new StopSoundS2CPacket(ModSounds.SCARY_KNOCKER_CHOKE_DRONE.getId(), SoundCategory.NEUTRAL)));
+        Scheduler.later(227, () -> p.networkHandler.sendPacket(new StopSoundS2CPacket(SoundEvents.ENTITY_PLAYER_HURT_DROWN.getId(), SoundCategory.NEUTRAL)));
         Scheduler.later(232, () -> {
             if (p.interactionManager.getGameMode() == GameMode.CREATIVE) {
                 BondState.flag(p, "k_restore_creative", true);
@@ -463,6 +463,13 @@ public class Cutscenes {
         Lock l = LOCKS.get(id);
         if (l == null || Scheduler.now >= l.until) return;
         sound(w, pos, SoundEvents.ENTITY_SLIME_ATTACK, 1f, 1f);
+        ServerPlayerEntity sp = w.getServer().getPlayerManager().getPlayer(id);
+        if (sp != null) {
+            PacketByteBuf shake = PacketByteBufs.create();
+            shake.writeVarInt(6);
+            shake.writeFloat(1.3f);
+            ServerPlayNetworking.send(sp, Net.SHAKE, shake);
+        }
         Scheduler.later(delay, () -> slimes(w, id, pos, Math.max(3, (int) (delay * 0.85))));
     }
 

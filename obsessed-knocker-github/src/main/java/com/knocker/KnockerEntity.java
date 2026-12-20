@@ -21,6 +21,9 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.item.ArmorItem;
+import net.minecraft.item.AxeItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SwordItem;
 import net.minecraft.item.ToolItem;
@@ -198,7 +201,8 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason reason, EntityData data, NbtCompound nbt) {
         EntityData result = super.initialize(world, difficulty, reason, data, nbt);
-        world.playSound(null, getBlockPos(), ModSounds.SCARY_KNOCKER_SPAWN, SoundCategory.HOSTILE, 1f, 1f);
+        world.playSound(null, getBlockPos(), SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.NEUTRAL, 1f, 1f);
+        world.toServerWorld().getServer().getPlayerManager().broadcast(Text.translatable("multiplayer.player.joined", Text.literal("The Knocker")).formatted(net.minecraft.util.Formatting.YELLOW), false);
         return result;
     }
 
@@ -206,8 +210,28 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         equipStack(EquipmentSlot.MAINHAND, tool);
     }
 
+    private static double damageOf(ItemStack s) {
+        double d = 0;
+        for (EntityAttributeModifier m : s.getAttributeModifiers(EquipmentSlot.MAINHAND).get(EntityAttributes.GENERIC_ATTACK_DAMAGE)) d += m.getValue();
+        return d;
+    }
+
     public void holdWeapon() {
-        equipStack(EquipmentSlot.MAINHAND, weapon.isEmpty() ? tool : weapon);
+        equipStack(EquipmentSlot.MAINHAND, damageOf(weapon) >= damageOf(tool) ? weapon : tool);
+    }
+
+    public ItemStack bestFor(BlockState s) {
+        ItemStack best = ItemStack.EMPTY;
+        float speed = 1f;
+        for (ItemStack c : new ItemStack[]{tool, weapon}) {
+            if (c.isEmpty() || (s.isToolRequired() && !c.isSuitableFor(s))) continue;
+            float sp = c.getMiningSpeedMultiplier(s);
+            if (sp > speed) {
+                best = c;
+                speed = sp;
+            }
+        }
+        return best;
     }
 
     public void wearHeld() {
@@ -357,31 +381,45 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
         ItemStack held = player.getStackInHand(hand);
         boolean take = held.isEmpty() && player.isSneaking();
-        if (held.getItem() instanceof ToolItem || take) {
-            if (!getWorld().isClient) {
-                if (take) {
-                    if (!tool.isEmpty()) player.getInventory().offerOrDrop(tool);
-                    if (!weapon.isEmpty()) player.getInventory().offerOrDrop(weapon);
-                    tool = ItemStack.EMPTY;
-                    weapon = ItemStack.EMPTY;
-                    equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-                } else {
-                    boolean sword = held.getItem() instanceof SwordItem;
-                    ItemStack one = held.copy();
-                    one.setCount(1);
-                    if (!player.getAbilities().creativeMode) held.decrement(1);
-                    ItemStack old = sword ? weapon : tool;
-                    if (sword) weapon = one;
-                    else tool = one;
-                    if (!old.isEmpty()) player.getInventory().offerOrDrop(old);
-                    equipStack(EquipmentSlot.MAINHAND, one);
-                }
-                playSound(SoundEvents.ITEM_ARMOR_EQUIP_IRON, 1f, 1f);
-            }
+        if (!take && !(held.getItem() instanceof ToolItem) && !(held.getItem() instanceof ArmorItem)) {
+            if (player instanceof ServerPlayerEntity sp) Menus.open(sp, "m1");
             return ActionResult.success(getWorld().isClient);
         }
-        if (player instanceof ServerPlayerEntity sp) Menus.open(sp, "m1");
-        return ActionResult.success(getWorld().isClient);
+        if (getWorld().isClient) return ActionResult.SUCCESS;
+        if (take) {
+            for (ItemStack s : new ItemStack[]{tool, weapon}) if (!s.isEmpty()) player.getInventory().offerOrDrop(s);
+            tool = ItemStack.EMPTY;
+            weapon = ItemStack.EMPTY;
+            equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                ItemStack a = getEquippedStack(slot);
+                if (a.isEmpty()) continue;
+                player.getInventory().offerOrDrop(a);
+                equipStack(slot, ItemStack.EMPTY);
+            }
+        } else {
+            ItemStack one = held.copy();
+            one.setCount(1);
+            if (!player.getAbilities().creativeMode) held.decrement(1);
+            if (one.getItem() instanceof ArmorItem armor) {
+                EquipmentSlot slot = armor.getType().getEquipmentSlot();
+                ItemStack old = getEquippedStack(slot);
+                if (!old.isEmpty()) player.getInventory().offerOrDrop(old);
+                equipStack(slot, one);
+                setEquipmentDropChance(slot, 1f);
+            } else {
+                boolean sword = one.getItem() instanceof SwordItem;
+                boolean axe = one.getItem() instanceof AxeItem;
+                boolean toWeapon = sword || (axe && (weapon.isEmpty() || weapon.getItem() instanceof AxeItem || !(tool.isEmpty() || tool.getItem() instanceof AxeItem)));
+                ItemStack old = toWeapon ? weapon : tool;
+                if (toWeapon) weapon = one;
+                else tool = one;
+                if (!old.isEmpty()) player.getInventory().offerOrDrop(old);
+                equipStack(EquipmentSlot.MAINHAND, one);
+            }
+        }
+        playSound(SoundEvents.ITEM_ARMOR_EQUIP_IRON, 1f, 1f);
+        return ActionResult.SUCCESS;
     }
 
     @Override
@@ -421,17 +459,17 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return ModSounds.SCARY_KNOCKER_BREATH;
+        return null;
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return ModSounds.SCARY_KNOCKER_HIT;
+        return SoundEvents.ENTITY_PLAYER_HURT;
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return ModSounds.SCARY_KNOCKER_DEATH;
+        return SoundEvents.ENTITY_PLAYER_DEATH;
     }
 
     @Override

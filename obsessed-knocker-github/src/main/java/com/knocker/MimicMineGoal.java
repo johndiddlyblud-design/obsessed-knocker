@@ -88,8 +88,7 @@ public class MimicMineGoal extends Goal {
             return;
         }
         k.getNavigation().stop();
-        boolean useTool = !k.tool.isEmpty() && (s.isToolRequired() ? k.tool.isSuitableFor(s) : k.tool.getMiningSpeedMultiplier(s) > 1f);
-        ItemStack held = useTool ? k.tool : ItemStack.EMPTY;
+        ItemStack held = k.bestFor(s);
         if (k.getMainHandStack() != held) k.equipStack(EquipmentSlot.MAINHAND, held);
         if (total == 0) {
             float speed = held.getMiningSpeedMultiplier(s);

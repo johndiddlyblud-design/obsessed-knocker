@@ -135,6 +135,30 @@ public class CutsceneClient {
         return mc.player != null && ACTIVE.containsKey(mc.player.getUuid());
     }
 
+    private static double shakeStart;
+    private static double shakeLen;
+    private static float shakeAmp;
+
+    public static void shake(int ticks, float amp) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) return;
+        shakeStart = time(mc);
+        shakeLen = ticks;
+        shakeAmp = amp;
+    }
+
+    public static float[] shakeOffset() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (shakeLen <= 0 || mc.world == null) return null;
+        double t = time(mc) - shakeStart;
+        if (t >= shakeLen) {
+            shakeLen = 0;
+            return null;
+        }
+        float k = (float) (1 - t / shakeLen) * shakeAmp;
+        return new float[]{(float) Math.sin(t * 3.7) * k, (float) Math.cos(t * 4.9) * k};
+    }
+
     private static double vignetteStart;
     private static double vignetteLen;
 

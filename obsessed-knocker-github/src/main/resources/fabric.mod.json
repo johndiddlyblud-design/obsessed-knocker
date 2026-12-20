@@ -3,8 +3,9 @@
   "id": "knocker",
   "version": "${version}",
   "name": "The Obsessed Knocker",
-  "description": "Fabric port of the Bedrock addon by Poosh. Original concept by m_productions15.",
+  "description": "Fabric port of the Bedrock addon by Poosh. Original concept by m_productions15. Mod by sooy.",
   "authors": [
+    "sooy",
     "Poosh",
     "m_productions15"
   ],

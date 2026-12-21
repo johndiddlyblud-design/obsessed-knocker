@@ -499,7 +499,7 @@ public class Cutscenes {
             if (n == 1) {
                 StopSoundS2CPacket stop = new StopSoundS2CPacket(SoundEvents.ENTITY_SLIME_ATTACK.getId(), SoundCategory.NEUTRAL);
                 p.networkHandler.sendPacket(stop);
-                for (ServerPlayerEntity o : PlayerLookup.tracking(p)) o.networkHandler.sendPacket(stop);
+                for (ServerPlayerEntity near : PlayerLookup.tracking(p)) near.networkHandler.sendPacket(stop);
             }
             Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3);
         });

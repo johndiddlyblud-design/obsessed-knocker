@@ -9,12 +9,15 @@
     "KeyboardInputMixin",
     "ChatHudMixin",
     "InGameHudMixin",
-    "CameraMixin"
+    "CameraMixin",
+    "GameRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "mixins": [
-    "MinecraftServerMixin"
+    "MinecraftServerMixin",
+    "MobEntityAccessor",
+    "SleepManagerMixin"
   ]
 }

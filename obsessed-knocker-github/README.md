@@ -8,6 +8,10 @@ Build: push to GitHub and download the artifact from the Actions tab, or run `gr
 
 Right-click him with a pickaxe, shovel, hoe, axe or sword and he takes it. Swords and spare axes go to his weapon slot, other tools to his tool slot. He mines with whichever of the two is fastest for the block and fights with whichever hits harder. Right-click with armor to dress him; he wears it visibly. Crouch and right-click with an empty hand to take everything back.
 
+## Scene extras
+
+In `knocker.json`, `scenes.honey` and `scenes.zoom` list which scenes play the honey bottle drinking sound and the slow camera zoom (default `[1]`, meaning scene 1 only; use `[1,2,3]` for all). Scene 2 ends with a slime jump and landing sound. When scenes are on cooldown, crouching next to him plays a fish flop, shows hearts and gives +20 bond. If you stay still for about 10 seconds he walks to a nearby wall and leans on it. Mobs treat him like a player target, and at Familiar bond or higher he counts toward the night-skip sleep requirement.
+
 ## Love effect
 
 Playing any of the three sneak scenes gives you the Love effect for 3 minutes: your hunger does not go down and each hunger icon gets a pink outline. You can also give it with `/effect give @s knocker:love`.

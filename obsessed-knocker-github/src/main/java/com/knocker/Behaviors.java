@@ -18,6 +18,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 public class Behaviors {
@@ -30,7 +31,56 @@ public class Behaviors {
 
     private static final Map<UUID, Crouch> CROUCH = new HashMap<>();
 
+    private static class Idle {
+        Vec3d at;
+        long since;
+    }
+
+    private static final Map<UUID, Idle> IDLE = new HashMap<>();
+
+    private static void idle(MinecraftServer server) {
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            Idle i = IDLE.computeIfAbsent(p.getUuid(), id -> new Idle());
+            if (i.at == null || p.getPos().squaredDistanceTo(i.at) > 4) {
+                i.at = p.getPos();
+                i.since = Scheduler.now;
+                continue;
+            }
+            if (Scheduler.now - i.since < 200 || Cutscenes.busy(p)) continue;
+            KnockerEntity k = Knockers.nearest(p, 20);
+            if (k == null || k.isBusy() || !k.mode.isEmpty() || k.leanSpot != null) continue;
+            if (startLean(k)) i.since = Scheduler.now + 1200;
+        }
+    }
+
+    private static boolean startLean(KnockerEntity k) {
+        World w = k.getWorld();
+        BlockPos o = k.getBlockPos();
+        BlockPos best = null;
+        Direction bestWall = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos s : BlockPos.iterate(o.add(-6, -1, -6), o.add(6, 1, 6))) {
+            if (!free(w, s)) continue;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                BlockPos wl = s.offset(d);
+                if (!w.getBlockState(wl).isSideSolidFullSquare(w, wl, d.getOpposite()) || !w.getBlockState(wl.up()).isSideSolidFullSquare(w, wl.up(), d.getOpposite())) continue;
+                double dist = s.getSquaredDistance(o);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = s.toImmutable();
+                    bestWall = d;
+                }
+            }
+        }
+        if (best == null) return false;
+        k.leanSpot = best;
+        k.leanWall = bestWall;
+        k.leanUntil = Scheduler.now + 300;
+        return true;
+    }
+
     public static void init() {
+        Scheduler.every(20, Behaviors::idle);
         Scheduler.every(40, Behaviors::direct);
         Scheduler.every(1, Behaviors::crouch);
         Scheduler.every(20, Behaviors::returnStolen);

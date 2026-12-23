@@ -52,11 +52,14 @@ public class Cutscenes {
     private static final Map<UUID, Long> SCENE_CD = new HashMap<>();
     private static final Map<UUID, Dance> DANCES = new HashMap<>();
     private static final Map<UUID, Wait> WAITS = new HashMap<>();
+    private static final Map<UUID, Boolean> SNEAKING = new HashMap<>();
+    private static final Map<UUID, Long> FLOP = new HashMap<>();
     private static final Map<UUID, Integer> EXEC_BONUS = new HashMap<>();
 
     public static void init() {
         Scheduler.every(1, Cutscenes::tick);
         Scheduler.every(10, Cutscenes::sceneScan);
+        Scheduler.every(1, Cutscenes::sneakEdge);
     }
 
     public static boolean busy(ServerPlayerEntity p) {
@@ -124,6 +127,23 @@ public class Cutscenes {
                 continue;
             }
             k.getLookControl().lookAt(p);
+        }
+    }
+
+    private static void sneakEdge(MinecraftServer server) {
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            UUID id = p.getUuid();
+            boolean was = SNEAKING.getOrDefault(id, false);
+            SNEAKING.put(id, p.isSneaking());
+            if (!p.isSneaking() || was || busy(p) || Scheduler.now >= SCENE_CD.getOrDefault(id, 0L) || Scheduler.now < FLOP.getOrDefault(id, 0L)) continue;
+            KnockerEntity k = Knockers.nearest(p, 3.5);
+            if (k == null || k.isBusy()) continue;
+            FLOP.put(id, Scheduler.now + 20);
+            ServerWorld w = p.getServerWorld();
+            Vec3d mid = p.getPos().add(k.getPos()).multiply(0.5).add(p.getRotationVec(1f).multiply(1, 0, 1).normalize().multiply(0.8));
+            sound(w, mid, SoundEvents.ENTITY_TROPICAL_FISH_FLOP, 1f, 1f);
+            w.spawnParticles(ParticleTypes.HEART, mid.x, mid.y + 1.3, mid.z, 8, 0.4, 0.3, 0.4, 0.02);
+            BondState.add(p, 20);
         }
     }
 
@@ -494,12 +514,15 @@ public class Cutscenes {
         begin(p, k, spot, yaw + (float) Config.sceneRotate(), kPos, yaw, dur, "animation.knocker_social.escena" + (n + 1) + "_jugador", "animation.knocker_social.escena" + (n + 1) + "_knocker");
         UUID id = p.getUuid();
         if (n == 1) slimes(w, id, spot, 36);
+        if (Config.honeyScene(n + 1)) Scheduler.later(dur / 2, () -> sound(w, spot, SoundEvents.ITEM_HONEY_BOTTLE_DRINK, 1f, 1f));
         Scheduler.later(dur, () -> {
             p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(ModEffects.LOVE, 3600));
             if (n == 1) {
                 StopSoundS2CPacket stop = new StopSoundS2CPacket(SoundEvents.ENTITY_SLIME_ATTACK.getId(), SoundCategory.NEUTRAL);
                 p.networkHandler.sendPacket(stop);
                 for (ServerPlayerEntity near : PlayerLookup.tracking(p)) near.networkHandler.sendPacket(stop);
+                sound(w, spot, SoundEvents.ENTITY_SLIME_JUMP, 1f, 1f);
+                Scheduler.later(8, () -> sound(w, spot, SoundEvents.ENTITY_SLIME_SQUISH, 1f, 1f));
             }
             Dialogue.speak(p, Dialogue.pick(Dialogue.obj("R").getAsJsonArray("romantic").get(3).getAsJsonArray()), 3);
         });

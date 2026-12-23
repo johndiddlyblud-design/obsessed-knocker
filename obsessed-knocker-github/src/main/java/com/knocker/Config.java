@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -36,6 +38,24 @@ public class Config {
     private static Map<String, Edit> overrides = Map.of();
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
     private static long modified;
+    private static Set<Integer> honey = Set.of(1);
+    private static Set<Integer> zoom = Set.of(1);
+
+    public static boolean honeyScene(int n) {
+        return honey.contains(n);
+    }
+
+    public static boolean zoomScene(int n) {
+        return zoom.contains(n);
+    }
+
+    private static Set<Integer> ints(JsonObject o, String k, Set<Integer> def) {
+        if (!o.has(k) || !o.get(k).isJsonArray()) return def;
+        Set<Integer> s = new HashSet<>();
+        o.getAsJsonArray(k).forEach(e -> s.add(e.getAsInt()));
+        return s;
+    }
+
     private static double sForward;
     private static double sSide;
     private static double sUp;
@@ -113,7 +133,7 @@ public class Config {
             {
               "_help": "Edit and save this file while the game runs; it reloads on its own (or use /knocker reload). Keys starting with _ are ignored.",
               "haunting": {"auto": true, "gap": 1800},
-              "scenes": {"forward": 0.0, "side": 0.0, "up": 0.0, "rotate": 0.0},
+              "scenes": {"forward": 0.0, "side": 0.0, "up": 0.0, "rotate": 0.0, "honey": [1], "zoom": [1]},
               "render": {"itemX": 0.0, "itemY": -0.1, "itemZ": 0.0, "itemPitch": -90.0},
               "phrases": [],
               "overrides": {},
@@ -233,6 +253,8 @@ public class Config {
             sSide = num(sc, "side", 0);
             sUp = num(sc, "up", 0);
             sRotate = num(sc, "rotate", 0);
+            honey = ints(sc, "honey", Set.of(1));
+            zoom = ints(sc, "zoom", Set.of(1));
             JsonObject rn = root.has("render") ? root.getAsJsonObject("render") : new JsonObject();
             iX = num(rn, "itemX", 0);
             iY = num(rn, "itemY", -0.1);

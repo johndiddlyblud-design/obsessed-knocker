@@ -135,6 +135,16 @@ public class CutsceneClient {
         return mc.player != null && ACTIVE.containsKey(mc.player.getUuid());
     }
 
+    public static double zoom() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) return 1;
+        Active a = ACTIVE.get(mc.player.getUuid());
+        int at = a == null ? -1 : a.anim().indexOf("escena");
+        if (at < 0 || !com.knocker.Config.zoomScene(a.anim().charAt(at + 6) - '0')) return 1;
+        double u = Math.min(1, Math.max(0, (time(mc) - a.start()) / a.length()));
+        return 1 - 0.2 * Math.sin(Math.PI * u);
+    }
+
     private static double shakeStart;
     private static double shakeLen;
     private static float shakeAmp;

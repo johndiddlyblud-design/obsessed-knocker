@@ -20,6 +20,8 @@ import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.ai.goal.RevengeGoal;
+import net.minecraft.util.math.Direction;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.item.ArmorItem;
@@ -83,6 +85,10 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     public long sitUntil;
     public long guardianUntil;
     public long lastBreak;
+    public BlockPos leanSpot;
+    public Direction leanWall;
+    public boolean leaning;
+    public long leanUntil;
     public String mode = "";
     public long modeUntil;
     public long nextMode;
@@ -138,6 +144,8 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         goalSelector.add(2, new GoToBedGoal(this));
         goalSelector.add(2, new MimicMineGoal(this));
         goalSelector.add(3, new BehaviorGoal(this));
+        goalSelector.add(3, new LeanGoal(this));
+        targetSelector.add(0, new RevengeGoal(this, PlayerEntity.class));
         goalSelector.add(2, new MeleeAttackGoal(this, 1.2, true));
         goalSelector.add(5, new ObsessedFollowGoal(this));
         targetSelector.add(1, new ActiveTargetGoal<>(this, HostileEntity.class, 5, false, false, e -> guardianUntil > Scheduler.now && !(e instanceof KnockerEntity) && e.squaredDistanceTo(this) < 256));
@@ -186,6 +194,10 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         }
         if (!mode.isEmpty() && Scheduler.now >= modeUntil) mode = "";
         leap();
+        if (leaning) {
+            setVelocity(Vec3d.ZERO);
+            if (Scheduler.now >= leanUntil || getWorld().getClosestPlayer(this, 12) == null) stopLean();
+        }
         doors();
         if (isSprinting() && Scheduler.now - lastChase > 4) setSprinting(false);
         if (stateCache != 0) {
@@ -322,6 +334,12 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
         }
     }
 
+    public void stopLean() {
+        leaning = false;
+        leanSpot = null;
+        if (getAnim().equals("animation.knocker.lean")) setAnim("");
+    }
+
     public int getState() {
         return dataTracker.get(STATE);
     }
@@ -368,7 +386,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     }
 
     public boolean isBusy() {
-        return isSitting() || locked || lyingBed != null;
+        return isSitting() || locked || lyingBed != null || leaning;
     }
 
     @Override
@@ -425,6 +443,7 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
     @Override
     public boolean damage(DamageSource source, float amount) {
         if (lyingBed != null && !getWorld().isClient) BedSystem.wake(this);
+        if (leaning) stopLean();
         return super.damage(source, amount);
     }
 
@@ -478,9 +497,9 @@ public class KnockerEntity extends PathAwareEntity implements GeoEntity {
             String a = getAnim();
             if (!a.isEmpty()) return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(a));
             if (getState() == 2) return state.setAndContinue(CRAWL);
-            if (getState() == 1) return state.setAndContinue(state.isMoving() ? SNEAK_WALK : SNEAK);
+            if (getState() == 1) return state.setAndContinue(SNEAK);
             if (isSitting()) return state.setAndContinue(SIT);
-            return state.setAndContinue(state.isMoving() ? (isSprinting() ? RUN : WALK) : IDLE);
+            return state.setAndContinue(IDLE);
         }));
     }
 

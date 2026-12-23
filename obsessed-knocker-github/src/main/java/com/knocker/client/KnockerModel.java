@@ -29,33 +29,42 @@ public class KnockerModel extends GeoModel<KnockerEntity> {
         return new Identifier(KnockerMod.ID, "animations/entity/knocker.animation.json");
     }
 
+    private static void add(CoreGeoBone b, float x) {
+        if (b != null) b.setRotX(b.getRotX() + x);
+    }
+
     @Override
     public void setCustomAnimations(KnockerEntity e, long id, AnimationState<KnockerEntity> state) {
         super.setCustomAnimations(e, id, state);
         EntityModelData d = state.getData(DataTickets.ENTITY_MODEL_DATA);
-        float pitch = d.headPitch() * MathHelper.RADIANS_PER_DEGREE;
+        float pt = state.getPartialTick();
         CoreGeoBone head = getAnimationProcessor().getBone("head");
-        if (head != null) {
-            head.setRotX(pitch - (e.getState() == 1 ? 0.5f : 0));
-            head.setRotY(d.netHeadYaw() * MathHelper.RADIANS_PER_DEGREE);
-        }
-        float swing = e.getHandSwingProgress(state.getPartialTick());
-        if (swing <= 0) return;
         CoreGeoBone body = getAnimationProcessor().getBone("body");
         CoreGeoBone right = getAnimationProcessor().getBone("rightArm");
         CoreGeoBone left = getAnimationProcessor().getBone("leftArm");
-        float by = MathHelper.sin(MathHelper.sqrt(swing) * (float) (Math.PI * 2)) * 0.2f;
-        float f = 1 - swing;
-        f *= f;
-        f *= f;
-        float g = MathHelper.sin((1 - f) * (float) Math.PI);
-        float h = MathHelper.sin(swing * (float) Math.PI) * -(pitch - 0.7f) * 0.75f;
-        if (body != null) body.setRotY(body.getRotY() + by);
-        if (left != null) left.setRotX(left.getRotX() + by);
-        if (right != null) {
-            right.setRotX(right.getRotX() - (g * 1.2f + h));
-            right.setRotY(right.getRotY() + by * 2);
-            right.setRotZ(right.getRotZ() + MathHelper.sin(swing * (float) Math.PI) * -0.4f);
+        CoreGeoBone rightLeg = getAnimationProcessor().getBone("rightLeg");
+        CoreGeoBone leftLeg = getAnimationProcessor().getBone("leftLeg");
+        String anim = e.getAnim();
+        if (head != null && (anim.isEmpty() || anim.equals("animation.knocker.lean"))) {
+            head.setRotX(d.headPitch() * MathHelper.RADIANS_PER_DEGREE - (e.getState() == 1 ? 0.489f : 0));
+            head.setRotY(d.netHeadYaw() * MathHelper.RADIANS_PER_DEGREE);
         }
+        if (anim.isEmpty() && !e.isSitting() && e.getState() != 2 && e.lyingBed == null) {
+            float dist = Math.min(e.limbAnimator.getSpeed(pt), 1f);
+            float pos = e.limbAnimator.getPos(pt) * 0.6662f;
+            add(right, MathHelper.cos(pos + (float) Math.PI) * dist);
+            add(left, MathHelper.cos(pos) * dist);
+            add(rightLeg, MathHelper.cos(pos) * 1.4f * dist);
+            add(leftLeg, MathHelper.cos(pos + (float) Math.PI) * 1.4f * dist);
+        }
+        float t = e.getHandSwingProgress(pt);
+        if (t <= 0) return;
+        float s1 = MathHelper.sin((1 - (float) Math.pow(1 - t, 4)) * (float) Math.PI);
+        float s2 = MathHelper.sin(t * (float) Math.PI);
+        float arm = -(s1 * 1.2f + s2);
+        if (body != null) body.setRotY(body.getRotY() + MathHelper.sin(MathHelper.sqrt(t) * (float) (Math.PI * 2)) * 0.2f);
+        add(left, arm * 0.1745f);
+        add(right, arm * 0.5236f);
+        if (right != null && s1 != 0) right.setRotY(right.getRotY() + 1.5708f * s1 - 0.5236f);
     }
 }

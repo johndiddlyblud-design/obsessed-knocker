@@ -26,6 +26,21 @@ public class Knockers {
         return null;
     }
 
+    public static int[] sleepCount(java.util.List<ServerPlayerEntity> players) {
+        int total = 0;
+        int asleep = 0;
+        for (KnockerEntity k : players.get(0).getServerWorld().getEntitiesByType(ModEntities.KNOCKER, e -> e.isAlive())) {
+            boolean near = false;
+            for (ServerPlayerEntity p : players) {
+                if (!p.isSpectator() && p.squaredDistanceTo(k) < 4096 && BondState.tier(p) >= 2) near = true;
+            }
+            if (!near) continue;
+            total++;
+            if (k.lyingBed != null) asleep++;
+        }
+        return new int[]{total, asleep};
+    }
+
     public static KnockerEntity byUuid(MinecraftServer server, java.util.UUID id) {
         for (ServerWorld w : server.getWorlds()) {
             if (w.getEntity(id) instanceof KnockerEntity k) return k;
